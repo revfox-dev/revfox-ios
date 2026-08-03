@@ -149,32 +149,34 @@ private protocol EventBody: Encodable {
 protocol ResponseBody: Decodable {}
 
 private struct CustomerEventBody: EventBody {
+    let eventType = "CUSTOMER"
     let customerId: String
     let previousCustomerId: String?
     let country: String?
     let attributes: [String: String]?
-    var eventType: String { "CUSTOMER" }
 }
 
+/// `benefits` and `purchases` are omitted by the backend when the customer has
+/// none, so both decode as optional and default to empty.
 struct CustomerResponseBody: ResponseBody {
     let success: Bool
     let eventType: String
     let customerId: String
     let hadPurchases: Bool?
-    let benefits: [String]
-    let purchases: [PurchaseStatusResponseBody]
+    let benefits: [String]?
+    let purchases: [PurchaseStatusResponseBody]?
 }
 
 struct PurchaseStatusResponseBody: ResponseBody {
     let id: String
     let store: String
     let productId: String
-    let benefits: [String]
+    let benefits: [String]?
     let isActive: Bool
     let willRenew: Bool
     let inGracePeriod: Bool
     let ownership: RevFoxOwnershipKind
-    let purchasedAtMs: Int64
+    let purchasedAtMs: Int64?
     let renewedAtMs: Int64?
     let expiresAtMs: Int64?
     let unsubscribedAtMs: Int64?
@@ -186,8 +188,8 @@ struct PurchaseResponseBody: ResponseBody {
     let eventType: String
     let customerId: String
     let transaction: TransactionResponseBody
-    let benefits: [String]
-    let purchases: [PurchaseStatusResponseBody]
+    let benefits: [String]?
+    let purchases: [PurchaseStatusResponseBody]?
 }
 
 struct TransactionResponseBody: ResponseBody {
@@ -242,22 +244,22 @@ struct PackageResponseBody: ResponseBody {
 }
 
 private struct TransferEventBody: EventBody {
+    let eventType = "TRANSFER"
     let customerId: String
-    let store: String = "app_store"
+    let store = "app_store"
     let receipt: String
-    var eventType: String { "TRANSFER" }
 }
 
 private struct PurchaseEventBody: EventBody {
+    let eventType = "PURCHASE"
     let customerId: String
-    let store: String = "app_store"
+    let store = "app_store"
     let receipt: String
     let country: String?
-    var eventType: String { "PURCHASE" }
 }
 
 private struct PackagesEventBody: EventBody {
-    let store: String = "app_store"
+    let eventType = "PACKAGES"
+    let store = "app_store"
     let packages: [String]
-    var eventType: String { "PACKAGES" }
 }

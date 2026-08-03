@@ -5,8 +5,8 @@ extension CustomerResponseBody {
         RevFoxCustomer(
             id: customerId,
             isAnonymous: isAnonymous,
-            benefits: benefits,
-            purchases: purchases.map { $0.toPublic() }
+            benefits: benefits ?? [],
+            purchases: (purchases ?? []).map { $0.toPublic() }
         )
     }
 }
@@ -17,12 +17,12 @@ extension PurchaseStatusResponseBody {
             id: id,
             productId: productId,
             store: store,
-            benefits: benefits,
+            benefits: benefits ?? [],
             isActive: isActive,
             willRenew: willRenew,
             inGracePeriod: inGracePeriod,
             ownership: ownership,
-            purchasedAt: Date(epochMs: purchasedAtMs),
+            purchasedAt: Date(epochMs: purchasedAtMs ?? 0),
             renewedAt: renewedAtMs.map(Date.init(epochMs:)),
             expiresAt: expiresAtMs.map(Date.init(epochMs:)),
             unsubscribedAt: unsubscribedAtMs.map(Date.init(epochMs:)),
