@@ -40,6 +40,19 @@ what the backend returned. `initialize(_:)` runs once per process, so use
 The app talks to the backend over plain http, which `Info.plist` allows through
 `NSAllowsLocalNetworking`, and which the SDK requires `allowInsecure: true` for.
 
+## Products
+
+`Products.storekit` declares the two subscriptions the seeded `pro` package maps
+to — `example_pro_monthly` ($9.99/month, one week free) and `example_pro_weekly`
+($7.99/week) — so products are purchasable without an App Store Connect app.
+
+Xcode applies it from the scheme (Run → Options → StoreKit Configuration) and
+syncs it to the simulator itself, so **products only load when the app is run
+from Xcode**. Launching the same build with `simctl` leaves StoreKit pointed at
+the real App Store, and `fetchPackage(id:)` comes back with zero products. The
+path in the scheme is resolved relative to `RevFoxExample.xcodeproj/xcshareddata`
+— if it does not resolve, Xcode ignores it silently rather than warning.
+
 ## Driving it from the command line
 
 Launch environment variables let the flows be replayed without tapping:
