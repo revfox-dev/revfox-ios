@@ -8,18 +8,18 @@
 public struct RevFoxCustomer: Sendable, Codable, Hashable {
     public let id: String
     public let isAnonymous: Bool
-    public let entitlements: [RevFoxEntitlement]
-    public let nonSubscriptions: [RevFoxNonSubscriptionPurchase]
+    public let benefits: [String]
+    public let purchases: [RevFoxPurchaseStatus]
 
     public init(
         id: String,
         isAnonymous: Bool,
-        entitlements: [RevFoxEntitlement],
-        nonSubscriptions: [RevFoxNonSubscriptionPurchase]
+        benefits: [String],
+        purchases: [RevFoxPurchaseStatus]
     ) {
         self.id = id
         self.isAnonymous = isAnonymous
-        self.entitlements = entitlements
-        self.nonSubscriptions = nonSubscriptions
+        self.benefits = benefits
+        self.purchases = purchases
     }
 }

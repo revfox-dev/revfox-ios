@@ -1,21 +1,21 @@
 //
-//  RevFoxEntitlement.swift
+//  RevFoxPurchaseStatus.swift
 //  RevFox
 //
-//  Created by Nurettin Resul Tanyıldızı on 6.05.2026.
+//  Created by Nurettin Resul Tanyıldızı on 17.05.2026.
 //
 
 import Foundation
 
-public struct RevFoxEntitlement: Sendable, Codable, Hashable {
+public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
     public let id: String
     public let productId: String
-
+    public let store: String
+    public let benefits: [String]
     public let isActive: Bool
     public let willRenew: Bool
     public let inGracePeriod: Bool
     public let ownership: RevFoxOwnershipKind
-
     public let purchasedAt: Date
     public let renewedAt: Date?
     public let expiresAt: Date?
@@ -25,6 +25,8 @@ public struct RevFoxEntitlement: Sendable, Codable, Hashable {
     public init(
         id: String,
         productId: String,
+        store: String,
+        benefits: [String],
         isActive: Bool,
         willRenew: Bool,
         inGracePeriod: Bool,
@@ -37,6 +39,8 @@ public struct RevFoxEntitlement: Sendable, Codable, Hashable {
     ) {
         self.id = id
         self.productId = productId
+        self.store = store
+        self.benefits = benefits
         self.isActive = isActive
         self.willRenew = willRenew
         self.inGracePeriod = inGracePeriod
