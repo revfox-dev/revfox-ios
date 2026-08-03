@@ -1,0 +1,263 @@
+//
+//  BackendClient.swift
+//  RevFox
+//
+//  Created by Nurettin Resul Tanyıldızı on 17.05.2026.
+//
+
+import Foundation
+
+protocol BackendClient {
+    func initialize(_ configuration: RevFoxConfiguration)
+    func sendCustomerEvent(
+        customerId: String,
+        previousId: String?,
+        attributes: [String: String]?
+    ) async throws -> CustomerResponseBody
+    func sendTransferEvent(customerId: String, jws: String) async throws
+        -> TransferResponseBody
+    func sendPurchaseEvent(customerId: String, jws: String) async throws
+        -> PurchaseResponseBody
+    func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody
+}
+
+final class SystemBackendClient: BackendClient {
+    func initialize(_ configuration: RevFoxConfiguration) {
+        self.configuration = configuration
+    }
+
+    func sendCustomerEvent(
+        customerId: String,
+        previousId: String?,
+        attributes: [String: String]?
+    ) async throws -> CustomerResponseBody {
+        return try await post(
+            body: CustomerEventBody(
+                customerId: customerId,
+                previousCustomerId: previousId,
+                country: nil,
+                attributes: attributes
+            )
+        )
+    }
+
+    func sendTransferEvent(customerId: String, jws: String) async throws
+        -> TransferResponseBody
+    {
+        return try await post(
+            body: TransferEventBody(customerId: customerId, receipt: jws)
+        )
+    }
+
+    func sendPurchaseEvent(customerId: String, jws: String) async throws
+        -> PurchaseResponseBody
+    {
+        return try await post(
+            body: PurchaseEventBody(
+                customerId: customerId,
+                receipt: jws,
+                country: nil
+            )
+        )
+    }
+
+    func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody {
+        return try await post(body: PackagesEventBody(packages: ids))
+    }
+
+    private func post<RequestBody: Encodable, ResponseBody: Decodable>(
+        body: RequestBody
+    ) async throws -> ResponseBody {
+        guard let configuration = configuration else {
+            throw RevFoxError(
+                code: "not_initialized",
+                message: "BackendClient is not initialized"
+            )
+        }
+
+        let url: URL
+        if #available(macOS 13.0, *) {
+            url = configuration.baseURL.appending(path: "sdk-events")
+        } else {
+            url = configuration.baseURL.appendingPathComponent("sdk-events")
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            "Bearer \(configuration.apiKey)",
+            forHTTPHeaderField: "Authorization"
+        )
+        request.httpBody = try Self.encoder.encode(body)
+
+        let (data, response) = try await session.data(for: request)
+
+        guard let http = response as? HTTPURLResponse else {
+            throw RevFoxError(
+                code: "network_failure",
+                message: "Invalid response"
+            )
+        }
+
+        switch http.statusCode {
+        case 200..<300:
+            return try Self.decoder.decode(ResponseBody.self, from: data)
+        default:
+            throw mapErrorResponse(status: http.statusCode, data: data)
+        }
+    }
+
+    func mapErrorResponse(status: Int, data: Data) -> RevFoxError {
+        if let decoded = try? Self.decoder.decode(RevFoxError.self, from: data)
+        {
+            return decoded
+        }
+        let body = String(data: data, encoding: .utf8) ?? ""
+        return RevFoxError(
+            code: "http_\(status)",
+            message: body.isEmpty ? "HTTP \(status)" : body,
+            userInfo: ["status": "\(status)"]
+        )
+    }
+
+    init(session: URLSession = .shared) {
+        self.session = session
+    }
+
+    private var configuration: RevFoxConfiguration?
+    private let session: URLSession
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        return e
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+
+}
+
+private protocol EventBody: Encodable {
+    var eventType: String { get }
+}
+
+protocol ResponseBody: Decodable {}
+
+private struct CustomerEventBody: EventBody {
+    let customerId: String
+    let previousCustomerId: String?
+    let country: String?
+    let attributes: [String: String]?
+    var eventType: String { "CUSTOMER" }
+}
+
+struct CustomerResponseBody: ResponseBody {
+    let success: Bool
+    let eventType: String
+    let customerId: String
+    let hadPurchases: Bool?
+    let benefits: [String]
+    let purchases: [PurchaseStatusResponseBody]
+}
+
+struct PurchaseStatusResponseBody: ResponseBody {
+    let id: String
+    let store: String
+    let productId: String
+    let benefits: [String]
+    let isActive: Bool
+    let willRenew: Bool
+    let inGracePeriod: Bool
+    let ownership: RevFoxOwnershipKind
+    let purchasedAtMs: Int64
+    let renewedAtMs: Int64?
+    let expiresAtMs: Int64?
+    let unsubscribedAtMs: Int64?
+    let billingIssueDetectedAtMs: Int64?
+}
+
+struct PurchaseResponseBody: ResponseBody {
+    let success: Bool
+    let eventType: String
+    let customerId: String
+    let transaction: TransactionResponseBody
+    let benefits: [String]
+    let purchases: [PurchaseStatusResponseBody]
+}
+
+struct TransactionResponseBody: ResponseBody {
+    let id: String
+    let originalTransactionId: String
+    let customerId: String
+    let ownerId: String
+    let accountId: String?
+    let environment: String
+    let store: String
+    let productId: String
+    let productDisplayName: String?
+    let country: String?
+    let purchasedAtMs: Int64
+    let expiresAtMs: Int64?
+    let price: Double?
+    let priceInPurchasedCurrency: Double?
+    let amountPaid: Double?
+    let currency: String?
+    let type: String
+    let renewalNumber: Int?
+    let commissionPercentage: Double?
+    let taxPercentage: Double?
+    let benefits: [String]?
+}
+
+struct TransferResponseBody: ResponseBody {
+    let success: Bool
+    let eventType: String
+    let customerId: String
+    let transfer: TransferRecordResponseBody
+}
+
+struct TransferRecordResponseBody: ResponseBody {
+    let id: String
+    let projectId: String
+    let transferedFrom: String
+    let transferedTo: String
+    let date: Int64
+}
+
+struct PackagesResponseBody: ResponseBody {
+    let success: Bool
+    let eventType: String
+    let packages: [PackageResponseBody]
+}
+
+struct PackageResponseBody: ResponseBody {
+    let packageIdentifier: String
+    let packageDisplayName: String?
+    let storeIds: [String]
+}
+
+private struct TransferEventBody: EventBody {
+    let customerId: String
+    let store: String = "app_store"
+    let receipt: String
+    var eventType: String { "TRANSFER" }
+}
+
+private struct PurchaseEventBody: EventBody {
+    let customerId: String
+    let store: String = "app_store"
+    let receipt: String
+    let country: String?
+    var eventType: String { "PURCHASE" }
+}
+
+private struct PackagesEventBody: EventBody {
+    let store: String = "app_store"
+    let packages: [String]
+    var eventType: String { "PACKAGES" }
+}

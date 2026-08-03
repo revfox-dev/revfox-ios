@@ -1,0 +1,68 @@
+import Foundation
+
+extension CustomerResponseBody {
+    func toPublic(isAnonymous: Bool) -> RevFoxCustomer {
+        RevFoxCustomer(
+            id: customerId,
+            isAnonymous: isAnonymous,
+            benefits: benefits,
+            purchases: purchases.map { $0.toPublic() }
+        )
+    }
+}
+
+extension PurchaseStatusResponseBody {
+    func toPublic() -> RevFoxPurchaseStatus {
+        RevFoxPurchaseStatus(
+            id: id,
+            productId: productId,
+            store: store,
+            benefits: benefits,
+            isActive: isActive,
+            willRenew: willRenew,
+            inGracePeriod: inGracePeriod,
+            ownership: ownership,
+            purchasedAt: Date(epochMs: purchasedAtMs),
+            renewedAt: renewedAtMs.map(Date.init(epochMs:)),
+            expiresAt: expiresAtMs.map(Date.init(epochMs:)),
+            unsubscribedAt: unsubscribedAtMs.map(Date.init(epochMs:)),
+            billingIssueDetectedAt: billingIssueDetectedAtMs.map(
+                Date.init(epochMs:))
+        )
+    }
+}
+
+extension TransactionResponseBody {
+    func toPublic(jws: String) -> RevFoxTransaction {
+        RevFoxTransaction(
+            id: id,
+            originalTransactionId: originalTransactionId,
+            customerId: customerId,
+            ownerId: ownerId,
+            accountId: accountId,
+            environment: environment,
+            store: store,
+            productId: productId,
+            productDisplayName: productDisplayName,
+            country: country,
+            purchasedAt: Date(epochMs: purchasedAtMs),
+            expiresAt: expiresAtMs.map(Date.init(epochMs:)),
+            price: price,
+            priceInPurchasedCurrency: priceInPurchasedCurrency,
+            amountPaid: amountPaid,
+            currency: currency,
+            type: type,
+            renewalNumber: renewalNumber,
+            commissionPercentage: commissionPercentage,
+            taxPercentage: taxPercentage,
+            benefits: benefits ?? [],
+            jws: jws
+        )
+    }
+}
+
+extension Date {
+    fileprivate init(epochMs: Int64) {
+        self.init(timeIntervalSince1970: TimeInterval(epochMs) / 1000)
+    }
+}
