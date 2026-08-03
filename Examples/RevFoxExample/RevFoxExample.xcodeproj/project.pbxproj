@@ -16,6 +16,8 @@
 
 /* Begin PBXFileReference section */
 		A1000000000000000000A2 /* RevFoxExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RevFoxExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000B4 /* Products.storekit */ = {isa = PBXFileReference; path = Products.storekit; sourceTree = "<group>"; };
+		A1000000000000000000B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -38,6 +40,8 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000A1 /* RevFoxExample */,
+				A1000000000000000000B4 /* Products.storekit */,
+				A1000000000000000000B5 /* Info.plist */,
 				A1000000000000000000A5 /* Products */,
 			);
 			sourceTree = "<group>";

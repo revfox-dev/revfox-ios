@@ -27,6 +27,9 @@ struct ContentView: View {
     @State private var customerId = Launch.value("REVFOX_CUSTOMER_ID") ?? ""
     @State private var status = "Not initialized."
     @State private var customer: RevFoxCustomer?
+    @State private var packageId = Launch.value("REVFOX_PACKAGE_ID") ?? "pro"
+    @State private var package: RevFoxPackage?
+    @State private var packageStatus = "No package loaded."
 
     var body: some View {
         NavigationStack {
@@ -76,6 +79,50 @@ struct ContentView: View {
                     )
                 }
 
+                Section("Package") {
+                    LabeledContent("Identifier") {
+                        TextField("pro", text: $packageId)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .multilineTextAlignment(.trailing)
+                    }
+                    Button("Fetch package") {
+                        Task { await fetchPackage() }
+                    }
+                    Text(packageStatus)
+                        .font(.footnote.monospaced())
+                }
+
+                if let package {
+                    Section(
+                        "Products in \(package.displayName ?? package.id)"
+                    ) {
+                        ForEach(package.products, id: \.id) { product in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(product.title).bold()
+                                    Spacer()
+                                    Text(product.displayPrice)
+                                }
+                                Text(product.description)
+                                    .font(.caption)
+                                if let period = product.subscriptionPeriod {
+                                    Text(
+                                        "every \(period.value) \(period.unit.rawValue.lowercased())"
+                                    )
+                                    .font(.caption)
+                                }
+                                if let offer = product.introductoryOffer {
+                                    Text(
+                                        "intro: \(offer.paymentMode.rawValue) · \(offer.periodCount)×\(offer.period.value) \(offer.period.unit.rawValue.lowercased())"
+                                    )
+                                    .font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if let customer {
                     Section("Customer") {
                         LabeledContent("id", value: customer.id)
@@ -116,6 +163,9 @@ struct ContentView: View {
             if Launch.value("REVFOX_AUTO_INITIALIZE") != nil {
                 initialize()
             }
+            if Launch.value("REVFOX_AUTO_FETCH_PACKAGE") != nil {
+                await fetchPackage()
+            }
 
             for await update in RevFox.shared.customerUpdates {
                 customer = update
@@ -152,6 +202,31 @@ struct ContentView: View {
             status = "Failed: \(error.code) — \(error.message)"
         } catch {
             status = "Failed: \(error)"
+        }
+    }
+
+    private func fetchPackage() async {
+        packageStatus = "Fetching \(packageId)…"
+        do {
+            let fetched = try await RevFox.shared.fetchPackage(id: packageId)
+            package = fetched
+            packageStatus = "Loaded \(fetched.products.count) product(s)."
+            Launch.log.notice(
+                """
+                package id=\(fetched.id, privacy: .public) \
+                products=\(fetched.products.map(\.id).joined(separator: ","), privacy: .public) \
+                prices=\(fetched.products.map(\.displayPrice).joined(separator: ","), privacy: .public)
+                """
+            )
+        } catch let error as RevFoxError {
+            package = nil
+            packageStatus = "Failed: \(error.code) — \(error.message)"
+            Launch.log.error(
+                "package fetch failed: \(error.code, privacy: .public) \(error.message, privacy: .public)"
+            )
+        } catch {
+            package = nil
+            packageStatus = "Failed: \(error)"
         }
     }
 
