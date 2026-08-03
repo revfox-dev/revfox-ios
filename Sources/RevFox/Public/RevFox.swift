@@ -182,6 +182,15 @@ public final class RevFox: @unchecked Sendable {
         configuration != nil
     }
 
+    func ensureInitialized() throws {
+        guard isInitialized else {
+            throw RevFoxError(
+                code: "not_initialized",
+                message: "Call RevFox.shared.initialize(_:) first."
+            )
+        }
+    }
+
     private struct Identity {
         let id: String
         let isAnonymous: Bool
@@ -191,7 +200,7 @@ public final class RevFox: @unchecked Sendable {
     private typealias Continuation = AsyncStream<RevFoxCustomer>.Continuation
 
     private var configuration: RevFoxConfiguration?
-    private let backendClient: BackendClient
+    let backendClient: BackendClient
     private let keychain: KeychainStoring
     private let preferences: PreferencesStoring
     private let customerCache: CustomerCaching

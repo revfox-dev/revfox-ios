@@ -234,13 +234,13 @@ struct TransferRecordResponseBody: ResponseBody {
 struct PackagesResponseBody: ResponseBody {
     let success: Bool
     let eventType: String
-    let packages: [PackageResponseBody]
+    let packages: [PackageResponseBody]?
 }
 
 struct PackageResponseBody: ResponseBody {
     let packageIdentifier: String
     let packageDisplayName: String?
-    let storeIds: [String]
+    let storeIds: [String]?
 }
 
 private struct TransferEventBody: EventBody {
