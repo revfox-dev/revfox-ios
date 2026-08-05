@@ -7,7 +7,7 @@
 
 import Foundation
 
-protocol BackendClient {
+protocol BackendClient: Sendable {
     func initialize(_ configuration: RevFoxConfiguration)
     func sendCustomerEvent(
         customerId: String,
@@ -21,9 +21,13 @@ protocol BackendClient {
     func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody
 }
 
-final class SystemBackendClient: BackendClient {
+final class SystemBackendClient: BackendClient, @unchecked Sendable {
     func initialize(_ configuration: RevFoxConfiguration) {
-        self.configuration = configuration
+        configurationLock.withLock { configuration_ = configuration }
+    }
+
+    private var configuration: RevFoxConfiguration? {
+        configurationLock.withLock { configuration_ }
     }
 
     func sendCustomerEvent(
@@ -109,15 +113,25 @@ final class SystemBackendClient: BackendClient {
     }
 
     func mapErrorResponse(status: Int, data: Data) -> RevFoxError {
+        // The status has to survive onto every error, decoded body or not: the
+        // purchase flow decides whether to finish a transaction based on
+        // whether the backend rejected it (4xx) or merely failed to answer
+        // (5xx), and it can only tell those apart from this field.
         if let decoded = try? Self.decoder.decode(RevFoxError.self, from: data)
         {
-            return decoded
+            var userInfo = decoded.userInfo
+            userInfo[RevFoxError.httpStatusKey] = "\(status)"
+            return RevFoxError(
+                code: decoded.code,
+                message: decoded.message,
+                userInfo: userInfo
+            )
         }
         let body = String(data: data, encoding: .utf8) ?? ""
         return RevFoxError(
             code: "http_\(status)",
             message: body.isEmpty ? "HTTP \(status)" : body,
-            userInfo: ["status": "\(status)"]
+            userInfo: [RevFoxError.httpStatusKey: "\(status)"]
         )
     }
 
@@ -125,7 +139,8 @@ final class SystemBackendClient: BackendClient {
         self.session = session
     }
 
-    private var configuration: RevFoxConfiguration?
+    private var configuration_: RevFoxConfiguration?
+    private let configurationLock = NSLock()
     private let session: URLSession
 
     private static let encoder: JSONEncoder = {
@@ -235,6 +250,10 @@ struct PackagesResponseBody: ResponseBody {
     let success: Bool
     let eventType: String
     let packages: [PackageResponseBody]?
+    /// Which benefits each store product grants. Optional because the backend
+    /// does not send it yet — until it does, the benefit map is filled in from
+    /// confirmed purchases alone. See `BenefitMapStore`.
+    let benefitsByProduct: [String: [String]]?
 }
 
 struct PackageResponseBody: ResponseBody {

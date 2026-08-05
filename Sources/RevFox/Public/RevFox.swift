@@ -14,7 +14,7 @@ public final class RevFox: @unchecked Sendable {
 
         try configuration.validate()
 
-        self.configuration = configuration
+        stateLock.withLock { self.configuration = configuration }
 
         backendClient.initialize(configuration)
 
@@ -34,6 +34,7 @@ public final class RevFox: @unchecked Sendable {
         }
 
         syncCustomer(identity)
+        startObservingTransactions()
     }
 
     public var currentCustomerId: String? {
@@ -142,17 +143,30 @@ public final class RevFox: @unchecked Sendable {
                 let customer = response.toPublic(
                     isAnonymous: identity.isAnonymous
                 )
-                self.customerCache.write(customer)
-                self.emitCustomer(customer)
+                self.apply(customer)
             } catch {
                 // Offline or backend failure is not fatal — the cached snapshot
                 // stays in place and the backend catches up on a later sync.
-                // TODO(resultanyildizi): queue the event for retry
                 log.error(
                     "customer sync failed: \(String(describing: error))"
                 )
             }
         }
+    }
+
+    /// Begins watching the store and replays anything an earlier run could not
+    /// report. Both run for the life of the process.
+    private func startObservingTransactions() {
+        guard let observer = transactionObserver else { return }
+        Task {
+            await observer.start()
+            await observer.drainUnfinished()
+        }
+    }
+
+    func apply(_ customer: RevFoxCustomer) {
+        customerCache.write(customer)
+        emitCustomer(customer)
     }
 
     private func emitCustomer(_ customer: RevFoxCustomer) {
@@ -168,6 +182,8 @@ public final class RevFox: @unchecked Sendable {
 
     private func wipeCache() {
         customerCache.clear()
+        transactionLedger.clear()
+        benefitMap.clear()
         preferences.delete(key: PreferencesKey.apiKeyHash)
         preferences.delete(key: PreferencesKey.isAnonymous)
         try? keychain.delete(key: KeychainKey.customerId)
@@ -179,7 +195,7 @@ public final class RevFox: @unchecked Sendable {
     }
 
     public var isInitialized: Bool {
-        configuration != nil
+        stateLock.withLock { configuration != nil }
     }
 
     func ensureInitialized() throws {
@@ -187,6 +203,20 @@ public final class RevFox: @unchecked Sendable {
             throw RevFoxError(
                 code: "not_initialized",
                 message: "Call RevFox.shared.initialize(_:) first."
+            )
+        }
+    }
+
+    /// Snapshot of everything the purchase paths need about the current run.
+    /// `nil` before `initialize(_:)` resolves an identity.
+    func currentContext() -> TransactionObserver.Context? {
+        stateLock.withLock {
+            guard let identity, let configuration else { return nil }
+            return TransactionObserver.Context(
+                customerId: identity.id,
+                isAnonymous: identity.isAnonymous,
+                finishesTransactions: configuration.transactionFinisher
+                    == .automatic
             )
         }
     }
@@ -204,18 +234,68 @@ public final class RevFox: @unchecked Sendable {
     private let keychain: KeychainStoring
     private let preferences: PreferencesStoring
     private let customerCache: CustomerCaching
+    let transactionLedger: TransactionLedgering
+    let benefitMap: BenefitMapStoring
+    let transactionFeed: TransactionFeeding
+    let transactionSubmitter: TransactionSubmitter
+    /// Implicitly unwrapped so `self` becomes available before it is built —
+    /// the observer's callbacks need it. Assigned at the end of `init` and
+    /// never read before then.
+    private(set) var transactionObserver: TransactionObserver!
 
     private var identity: Identity?
     private var customer: RevFoxCustomer?
     private var continuations: [UUID: Continuation] = [:]
     private let stateLock = NSLock()
 
-    private init() {
+    var cachedCustomer: RevFoxCustomer? { customerCache.read() }
+
+    private convenience init() {
         let preferences = SystemPreferencesStorage()
-        self.preferences = preferences
-        keychain = SystemKeychainStorage()
-        backendClient = SystemBackendClient()
-        customerCache = PreferencesCustomerCache(preferences: preferences)
+        self.init(
+            preferences: preferences,
+            keychain: SystemKeychainStorage(),
+            backendClient: SystemBackendClient(),
+            customerCache: PreferencesCustomerCache(preferences: preferences),
+            transactionLedger: PreferencesTransactionLedger(
+                preferences: preferences
+            ),
+            benefitMap: PreferencesBenefitMapStore(preferences: preferences),
+            transactionFeed: SystemTransactionFeed()
+        )
     }
 
+    init(
+        preferences: PreferencesStoring,
+        keychain: KeychainStoring,
+        backendClient: BackendClient,
+        customerCache: CustomerCaching,
+        transactionLedger: TransactionLedgering,
+        benefitMap: BenefitMapStoring,
+        transactionFeed: TransactionFeeding
+    ) {
+        self.preferences = preferences
+        self.keychain = keychain
+        self.backendClient = backendClient
+        self.customerCache = customerCache
+        self.transactionLedger = transactionLedger
+        self.benefitMap = benefitMap
+        self.transactionFeed = transactionFeed
+
+        let submitter = TransactionSubmitter(
+            backendClient: backendClient,
+            ledger: transactionLedger,
+            benefitMap: benefitMap
+        )
+        transactionSubmitter = submitter
+
+        // Weakly, because this object owns the observer — a strong capture here
+        // would close the ring and neither would ever be released.
+        transactionObserver = TransactionObserver(
+            feed: transactionFeed,
+            submitter: submitter,
+            context: { [weak self] in self?.currentContext() },
+            onCustomer: { [weak self] customer in self?.apply(customer) }
+        )
+    }
 }

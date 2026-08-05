@@ -1,0 +1,104 @@
+//
+//  OfflineCustomerBuilder.swift
+//  RevFox
+//
+
+import Foundation
+
+/// Describes the customer from what the device alone can prove.
+///
+/// Apple's transactions are signed and self-validating, so a purchase Apple
+/// approved is real whether or not the backend has heard about it yet. When a
+/// purchase cannot be reported, this is what the caller gets back instead of an
+/// error — the alternative is telling someone who just paid that nothing
+/// happened.
+///
+/// Only two things are genuinely known locally: which transactions Apple counts
+/// as current, and what each product unlocks (from `BenefitMapStore`).
+/// Everything else — renewal intent, grace periods, billing problems — is
+/// server knowledge, so it is carried over from the last synced snapshot rather
+/// than guessed at.
+struct OfflineCustomerBuilder {
+
+    let benefitMap: BenefitMapStoring
+
+    func build(
+        customerId: String,
+        isAnonymous: Bool,
+        cached: RevFoxCustomer?,
+        entitlements: [any StoreTransactionRepresenting],
+        including extra: (any StoreTransactionRepresenting)? = nil,
+        now: Date = Date()
+    ) -> RevFoxCustomer {
+        var byProductId: [String: RevFoxPurchaseStatus] = [:]
+        for purchase in cached?.purchases ?? [] {
+            byProductId[purchase.productId] = purchase
+        }
+
+        var local = entitlements
+        // A just-completed purchase may not have landed in `currentEntitlements`
+        // yet, and it is the one the caller cares about most.
+        if let extra, !local.contains(where: { $0.id == extra.id }) {
+            local.append(extra)
+        }
+
+        for transaction in local {
+            byProductId[transaction.productId] = status(
+                for: transaction,
+                previous: byProductId[transaction.productId],
+                now: now
+            )
+        }
+
+        let purchases = byProductId.values.sorted { $0.purchasedAt < $1.purchasedAt }
+        let benefits = purchases
+            .filter(\.isActive)
+            .flatMap(\.benefits)
+
+        return RevFoxCustomer(
+            id: customerId,
+            isAnonymous: isAnonymous,
+            benefits: Array(Set(benefits)).sorted(),
+            purchases: purchases
+        )
+    }
+
+    private func status(
+        for transaction: any StoreTransactionRepresenting,
+        previous: RevFoxPurchaseStatus?,
+        now: Date
+    ) -> RevFoxPurchaseStatus {
+        let isActive =
+            transaction.revokedAt == nil
+            && !transaction.isUpgraded
+            && (transaction.expiresAt.map { $0 > now } ?? true)
+
+        var benefits = benefitMap.benefits(forProductId: transaction.productId)
+        if benefits.isEmpty {
+            // Nothing learned about this product yet. A previously synced
+            // snapshot is the better answer than claiming it grants nothing.
+            benefits = previous?.benefits ?? []
+        }
+
+        return RevFoxPurchaseStatus(
+            id: String(transaction.id),
+            productId: transaction.productId,
+            store: appStore,
+            benefits: benefits,
+            isActive: isActive,
+            // Renewal intent, grace periods and billing state come from the
+            // store's servers, not from the transaction in hand.
+            willRenew: previous?.willRenew ?? (transaction.expiresAt != nil && isActive),
+            inGracePeriod: previous?.inGracePeriod ?? false,
+            ownership: transaction.ownership,
+            purchasedAt: transaction.purchasedAt,
+            renewedAt: previous?.renewedAt,
+            expiresAt: transaction.expiresAt,
+            unsubscribedAt: previous?.unsubscribedAt,
+            billingIssueDetectedAt: previous?.billingIssueDetectedAt
+        )
+    }
+
+    /// Matches the value the backend reports for App Store purchases.
+    private let appStore = "APP_STORE"
+}

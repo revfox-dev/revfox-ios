@@ -19,6 +19,12 @@ extension RevFox {
 
         let response = try await backendClient.sendPackagesEvent(ids: [id])
 
+        // Learning what each product unlocks here is what lets a purchase made
+        // later without a reachable backend still report the right benefits.
+        if let benefitsByProduct = response.benefitsByProduct {
+            benefitMap.merge(benefitsByProduct)
+        }
+
         guard
             let package = (response.packages ?? []).first(where: {
                 $0.packageIdentifier == id
