@@ -1,0 +1,360 @@
+//
+//  Fakes.swift
+//  RevFoxTests
+//
+
+import Foundation
+
+@testable import RevFox
+
+// MARK: - Storage
+
+final class InMemoryPreferences: PreferencesStoring, @unchecked Sendable {
+    func read(key: String) -> String? {
+        lock.withLock { values[key] }
+    }
+
+    func write(key: String, value: String) {
+        lock.withLock { values[key] = value }
+    }
+
+    func delete(key: String) {
+        _ = lock.withLock { values.removeValue(forKey: key) }
+    }
+
+    private var values: [String: String] = [:]
+    private let lock = NSLock()
+}
+
+final class InMemoryKeychain: KeychainStoring, @unchecked Sendable {
+    func read(key: String) throws -> String? {
+        lock.withLock { values[key] }
+    }
+
+    func write(key: String, value: String) throws {
+        lock.withLock { values[key] = value }
+    }
+
+    func delete(key: String) throws {
+        _ = lock.withLock { values.removeValue(forKey: key) }
+    }
+
+    private var values: [String: String] = [:]
+    private let lock = NSLock()
+}
+
+final class InMemoryCustomerCache: CustomerCaching, @unchecked Sendable {
+    init(seed: RevFoxCustomer? = nil) {
+        customer = seed
+    }
+
+    func read() -> RevFoxCustomer? {
+        lock.withLock { customer }
+    }
+
+    func write(_ customer: RevFoxCustomer) {
+        lock.withLock { self.customer = customer }
+    }
+
+    func clear() {
+        lock.withLock { customer = nil }
+    }
+
+    private var customer: RevFoxCustomer?
+    private let lock = NSLock()
+}
+
+// MARK: - Store transactions
+
+/// A transaction the tests can construct, which `StoreKit.Transaction` cannot be.
+final class FakeStoreTransaction: StoreTransactionRepresenting, @unchecked Sendable {
+    let id: UInt64
+    let originalId: UInt64
+    let productId: String
+    let purchasedAt: Date
+    let expiresAt: Date?
+    let revokedAt: Date?
+    let isUpgraded: Bool
+    let ownership: RevFoxOwnershipKind
+    let environment: String
+    let appAccountToken: UUID?
+    let jws: String
+
+    init(
+        id: UInt64,
+        originalId: UInt64? = nil,
+        productId: String = "pro_monthly",
+        purchasedAt: Date = Date(timeIntervalSince1970: 1_000_000),
+        expiresAt: Date? = nil,
+        revokedAt: Date? = nil,
+        isUpgraded: Bool = false,
+        ownership: RevFoxOwnershipKind = .purchased,
+        environment: String = "XCODE",
+        appAccountToken: UUID? = nil,
+        jws: String = "signed-payload"
+    ) {
+        self.id = id
+        self.originalId = originalId ?? id
+        self.productId = productId
+        self.purchasedAt = purchasedAt
+        self.expiresAt = expiresAt
+        self.revokedAt = revokedAt
+        self.isUpgraded = isUpgraded
+        self.ownership = ownership
+        self.environment = environment
+        self.appAccountToken = appAccountToken
+        self.jws = jws
+    }
+
+    private(set) var finishCount = 0
+    var didFinish: Bool { lock.withLock { finishCount > 0 } }
+
+    func finish() async {
+        lock.withLock { finishCount += 1 }
+    }
+
+    private let lock = NSLock()
+}
+
+struct FakeTransactionFeed: TransactionFeeding {
+    var pending: [StoreTransactionResult] = []
+    var owned: [StoreTransactionResult] = []
+    var streamed: [StoreTransactionResult] = []
+
+    var updates: AsyncStream<StoreTransactionResult> {
+        AsyncStream { continuation in
+            for result in streamed {
+                continuation.yield(result)
+            }
+            continuation.finish()
+        }
+    }
+
+    func unfinished() async -> [StoreTransactionResult] { pending }
+    func currentEntitlements() async -> [StoreTransactionResult] { owned }
+}
+
+// MARK: - Backend
+
+/// Answers purchase events with whatever the test queued, and records what it
+/// was asked.
+final class FakeBackendClient: BackendClient, @unchecked Sendable {
+
+    enum PurchaseAnswer {
+        case success(PurchaseResponseBody)
+        case failure(RevFoxError)
+    }
+
+    init(purchaseAnswer: PurchaseAnswer = .failure(.offline)) {
+        _purchaseAnswer = purchaseAnswer
+    }
+
+    var purchaseAnswer: PurchaseAnswer {
+        get { lock.withLock { _purchaseAnswer } }
+        set { lock.withLock { _purchaseAnswer = newValue } }
+    }
+
+    var purchaseRequests: [(customerId: String, jws: String)] {
+        lock.withLock { _purchaseRequests }
+    }
+
+    var packagesAnswer: PackagesResponseBody?
+
+    func initialize(_ configuration: RevFoxConfiguration) {}
+
+    func sendCustomerEvent(
+        customerId: String,
+        previousId: String?,
+        attributes: [String: String]?
+    ) async throws -> CustomerResponseBody {
+        throw RevFoxError.offline
+    }
+
+    func sendTransferEvent(customerId: String, jws: String) async throws
+        -> TransferResponseBody
+    {
+        throw RevFoxError.offline
+    }
+
+    func sendPurchaseEvent(customerId: String, jws: String) async throws
+        -> PurchaseResponseBody
+    {
+        let answer = lock.withLock { () -> PurchaseAnswer in
+            _purchaseRequests.append((customerId, jws))
+            return _purchaseAnswer
+        }
+
+        switch answer {
+        case let .success(body): return body
+        case let .failure(error): throw error
+        }
+    }
+
+    func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody {
+        guard let packagesAnswer else { throw RevFoxError.offline }
+        return packagesAnswer
+    }
+
+    private var _purchaseAnswer: PurchaseAnswer
+    private var _purchaseRequests: [(customerId: String, jws: String)] = []
+    private let lock = NSLock()
+}
+
+// MARK: - Builders
+
+extension RevFoxError {
+    /// No HTTP response at all — the shape a network failure takes.
+    static let offline = RevFoxError(
+        code: "network_failure",
+        message: "offline"
+    )
+
+    static func http(_ status: Int) -> RevFoxError {
+        RevFoxError(
+            code: "http_\(status)",
+            message: "HTTP \(status)",
+            userInfo: [RevFoxError.httpStatusKey: "\(status)"]
+        )
+    }
+}
+
+extension TransactionResponseBody {
+    static func stub(
+        id: String,
+        originalTransactionId: String? = nil,
+        customerId: String = "customer-1",
+        productId: String = "pro_monthly",
+        benefits: [String]? = ["pro"]
+    ) -> TransactionResponseBody {
+        TransactionResponseBody(
+            id: id,
+            originalTransactionId: originalTransactionId ?? id,
+            customerId: customerId,
+            ownerId: customerId,
+            accountId: nil,
+            environment: "XCODE",
+            store: "APP_STORE",
+            productId: productId,
+            productDisplayName: "Pro Monthly",
+            country: "US",
+            purchasedAtMs: 1_000_000_000,
+            expiresAtMs: nil,
+            price: 9.99,
+            priceInPurchasedCurrency: 9.99,
+            amountPaid: 9.99,
+            currency: "USD",
+            type: "NEW_SUB",
+            renewalNumber: 1,
+            commissionPercentage: 0.3,
+            taxPercentage: 0,
+            benefits: benefits
+        )
+    }
+}
+
+extension PurchaseResponseBody {
+    static func stub(
+        customerId: String = "customer-1",
+        transaction: TransactionResponseBody,
+        benefits: [String]? = ["pro"],
+        purchases: [PurchaseStatusResponseBody]? = nil
+    ) -> PurchaseResponseBody {
+        PurchaseResponseBody(
+            success: true,
+            eventType: "PURCHASE",
+            customerId: customerId,
+            transaction: transaction,
+            benefits: benefits,
+            purchases: purchases
+        )
+    }
+}
+
+extension PurchaseStatusResponseBody {
+    static func stub(
+        id: String,
+        productId: String = "pro_monthly",
+        benefits: [String]? = ["pro"],
+        isActive: Bool = true
+    ) -> PurchaseStatusResponseBody {
+        PurchaseStatusResponseBody(
+            id: id,
+            store: "APP_STORE",
+            productId: productId,
+            benefits: benefits,
+            isActive: isActive,
+            willRenew: true,
+            inGracePeriod: false,
+            ownership: .purchased,
+            purchasedAtMs: 1_000_000_000,
+            renewedAtMs: nil,
+            expiresAtMs: nil,
+            unsubscribedAtMs: nil,
+            billingIssueDetectedAtMs: nil
+        )
+    }
+}
+
+extension RevFoxCustomer {
+    static func stub(
+        id: String = "customer-1",
+        benefits: [String] = [],
+        purchases: [RevFoxPurchaseStatus] = []
+    ) -> RevFoxCustomer {
+        RevFoxCustomer(
+            id: id,
+            isAnonymous: false,
+            benefits: benefits,
+            purchases: purchases
+        )
+    }
+}
+
+extension RevFoxPurchaseStatus {
+    static func stub(
+        id: String,
+        productId: String = "pro_monthly",
+        benefits: [String] = ["pro"],
+        isActive: Bool = true,
+        willRenew: Bool = true,
+        inGracePeriod: Bool = false,
+        expiresAt: Date? = nil
+    ) -> RevFoxPurchaseStatus {
+        RevFoxPurchaseStatus(
+            id: id,
+            productId: productId,
+            store: "APP_STORE",
+            benefits: benefits,
+            isActive: isActive,
+            willRenew: willRenew,
+            inGracePeriod: inGracePeriod,
+            ownership: .purchased,
+            purchasedAt: Date(timeIntervalSince1970: 1_000_000),
+            renewedAt: nil,
+            expiresAt: expiresAt,
+            unsubscribedAt: nil,
+            billingIssueDetectedAt: nil
+        )
+    }
+}
+
+// MARK: - Assembly
+
+struct SubmitterHarness {
+    let backend: FakeBackendClient
+    let ledger: PreferencesTransactionLedger
+    let benefitMap: PreferencesBenefitMapStore
+    let submitter: TransactionSubmitter
+
+    init(purchaseAnswer: FakeBackendClient.PurchaseAnswer) {
+        let preferences = InMemoryPreferences()
+        backend = FakeBackendClient(purchaseAnswer: purchaseAnswer)
+        ledger = PreferencesTransactionLedger(preferences: preferences)
+        benefitMap = PreferencesBenefitMapStore(preferences: preferences)
+        submitter = TransactionSubmitter(
+            backendClient: backend,
+            ledger: ledger,
+            benefitMap: benefitMap
+        )
+    }
+}

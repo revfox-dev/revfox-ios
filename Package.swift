@@ -21,7 +21,8 @@ let package = Package(
         ),
         .testTarget(
             name: "RevFoxTests",
-            dependencies: ["RevFox"]
+            dependencies: ["RevFox"],
+            resources: [.copy("Resources/Products.storekit")]
         ),
     ]
 )
