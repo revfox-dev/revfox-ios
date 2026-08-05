@@ -30,6 +30,8 @@ struct ContentView: View {
     @State private var packageId = Launch.value("REVFOX_PACKAGE_ID") ?? "pro"
     @State private var package: RevFoxPackage?
     @State private var packageStatus = "No package loaded."
+    @State private var purchaseStatus = "No purchase attempted."
+    @State private var purchasingProductId: String?
 
     var body: some View {
         NavigationStack {
@@ -118,8 +120,17 @@ struct ContentView: View {
                                     )
                                     .font(.caption)
                                 }
+                                Button("Buy \(product.displayPrice)") {
+                                    Task { await purchase(product) }
+                                }
+                                .disabled(purchasingProductId != nil)
                             }
                         }
+                    }
+
+                    Section("Purchase") {
+                        Text(purchaseStatus)
+                            .font(.footnote.monospaced())
                     }
                 }
 
@@ -157,6 +168,11 @@ struct ContentView: View {
             .navigationTitle("RevFox Example")
         }
         .task {
+            let storeKitStatus = StoreKitTestHarness.startIfRequested()
+            Launch.log.notice(
+                "storekit harness: \(storeKitStatus, privacy: .public)"
+            )
+
             if Launch.value("REVFOX_RESET") != nil {
                 resetLocalState()
             }
@@ -165,6 +181,13 @@ struct ContentView: View {
             }
             if Launch.value("REVFOX_AUTO_FETCH_PACKAGE") != nil {
                 await fetchPackage()
+            }
+            if let productId = Launch.value("REVFOX_AUTO_PURCHASE"),
+                let product = package?.products.first(where: {
+                    $0.id == productId
+                })
+            {
+                await purchase(product)
             }
 
             for await update in RevFox.shared.customerUpdates {
@@ -227,6 +250,48 @@ struct ContentView: View {
         } catch {
             package = nil
             packageStatus = "Failed: \(error)"
+        }
+    }
+
+    private func purchase(_ product: RevFoxProduct) async {
+        purchasingProductId = product.id
+        purchaseStatus = "Purchasing \(product.id)…"
+        defer { purchasingProductId = nil }
+
+        do {
+            let result = try await RevFox.shared.purchase(product)
+            switch result {
+            case let .success(transaction, customer):
+                purchaseStatus = """
+                    success · tx \(transaction.id) · type \(transaction.type)
+                    benefits: \(customer.benefits.isEmpty ? "—" : customer.benefits.joined(separator: ", "))
+                    """
+                Launch.log.notice(
+                    """
+                    purchase success product=\(product.id, privacy: .public) \
+                    tx=\(transaction.id, privacy: .public) \
+                    env=\(transaction.environment, privacy: .public) \
+                    benefits=\(customer.benefits.joined(separator: ","), privacy: .public) \
+                    purchases=\(customer.purchases.count, privacy: .public)
+                    """
+                )
+            case .userCancelled:
+                purchaseStatus = "cancelled"
+                Launch.log.notice("purchase cancelled")
+            case .pending:
+                purchaseStatus = "pending — waiting on approval"
+                Launch.log.notice("purchase pending")
+            }
+        } catch let error as RevFoxError {
+            purchaseStatus = "failed: \(error.code) — \(error.message)"
+            Launch.log.error(
+                """
+                purchase failed code=\(error.code, privacy: .public) \
+                message=\(error.message, privacy: .public)
+                """
+            )
+        } catch {
+            purchaseStatus = "failed: \(error)"
         }
     }
 
