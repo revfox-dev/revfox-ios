@@ -77,7 +77,14 @@ actor TransactionLinker {
             // Never finishes, in either mode — restore does not own any
             // transaction's lifecycle, so the caller's mode must not reach
             // this call.
-            finishesTransactions: false
+            finishesTransactions: false,
+            // The backend has just answered that this transaction does not
+            // exist, which outranks a local ledger claiming it was synced. The
+            // ledger is wiped on an api key change but not on a base url one,
+            // so pointing a build at another backend leaves exactly that lie
+            // behind — and honouring it would skip the only event that
+            // records the purchase.
+            ignoringLedger: true
         )
 
         switch outcome {

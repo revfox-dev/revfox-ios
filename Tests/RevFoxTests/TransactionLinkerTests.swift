@@ -89,6 +89,30 @@ struct TransactionLinkerTests {
         #expect(harness.ledger.entry(for: 42)?.isSynced == true)
     }
 
+    @Test("The fallback outranks a ledger that claims the purchase is synced")
+    func fallbackIgnoresTheLedger() async {
+        let harness = LinkerHarness(
+            transferAnswer: .failure(.badRequest("transaction not found")),
+            purchaseAnswer: .success(.stub(transaction: .stub(id: "42")))
+        )
+        // What a base url change leaves behind: the ledger survives it, so it
+        // still names transactions the new backend has never seen.
+        harness.ledger.markPending(transactionId: 42, customerId: "customer-2")
+        harness.ledger.markSynced(transactionId: 42)
+
+        let outcome = await harness.linker.link(
+            FakeStoreTransaction(id: 42),
+            customerId: "customer-2",
+            isAnonymous: false
+        )
+
+        guard case .linked = outcome else {
+            Issue.record("expected .linked, got \(outcome)")
+            return
+        }
+        #expect(harness.backend.purchaseRequests.count == 1)
+    }
+
     @Test("The fallback never finishes the transaction")
     func fallbackDoesNotFinish() async {
         let harness = LinkerHarness(

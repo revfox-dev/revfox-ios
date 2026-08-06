@@ -42,9 +42,11 @@ actor TransactionSubmitter {
         _ transaction: any StoreTransactionRepresenting,
         customerId: String,
         isAnonymous: Bool,
-        finishesTransactions: Bool
+        finishesTransactions: Bool,
+        ignoringLedger: Bool = false
     ) async -> Outcome {
-        if let entry = ledger.entry(for: transaction.id),
+        if !ignoringLedger,
+            let entry = ledger.entry(for: transaction.id),
             entry.isSynced,
             entry.customerId == customerId
         {
