@@ -85,24 +85,27 @@ public final class RevFox: @unchecked Sendable {
         }
     }
 
+    /// Tells the backend who this install is running as, and returns the
+    /// customer it answers with.
+    func requestCustomer(
+        _ identity: CustomerIdentityStore.Identity
+    ) async throws -> RevFoxCustomer {
+        let response = try await backendClient.sendCustomerEvent(
+            customerId: identity.id,
+            previousId: identity.previousId,
+            attributes: ["anonymous": identity.isAnonymous ? "1" : "0"]
+        )
+        return response.toPublic(isAnonymous: identity.isAnonymous)
+    }
+
     private func syncCustomer(_ identity: CustomerIdentityStore.Identity) {
         Task {
             do {
-                let response = try await self.backendClient.sendCustomerEvent(
-                    customerId: identity.id,
-                    previousId: identity.previousId,
-                    attributes: ["anonymous": identity.isAnonymous ? "1" : "0"]
-                )
-                let customer = response.toPublic(
-                    isAnonymous: identity.isAnonymous
-                )
-                self.apply(customer)
+                self.apply(try await self.requestCustomer(identity))
             } catch {
                 // Offline or backend failure is not fatal — the cached snapshot
                 // stays in place and the backend catches up on a later sync.
-                log.error(
-                    "customer sync failed: \(String(describing: error))"
-                )
+                log.error("customer sync failed: \(String(describing: error))")
             }
         }
     }

@@ -145,6 +145,11 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         case failure(RevFoxError)
     }
 
+    enum CustomerAnswer {
+        case success(CustomerResponseBody)
+        case failure(RevFoxError)
+    }
+
     init(purchaseAnswer: PurchaseAnswer = .failure(.offline)) {
         _purchaseAnswer = purchaseAnswer
     }
@@ -158,6 +163,27 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         lock.withLock { _purchaseRequests }
     }
 
+    var customerAnswer: CustomerAnswer {
+        get { lock.withLock { _customerAnswer } }
+        set { lock.withLock { _customerAnswer = newValue } }
+    }
+
+    var customerRequests: [(customerId: String, previousId: String?)] {
+        lock.withLock { _customerRequests }
+    }
+
+    /// Suspends until at least `count` customer events have arrived.
+    ///
+    /// `initialize(_:)` fires one on a detached task, so a test that asserts on
+    /// requests it triggered itself has to let that one land first, or the two
+    /// race. Bounded so a wrong expectation fails the test rather than hanging
+    /// the suite.
+    func waitForCustomerRequests(_ count: Int) async {
+        for _ in 0..<1000 where customerRequests.count < count {
+            await Task.yield()
+        }
+    }
+
     var packagesAnswer: PackagesResponseBody?
 
     func initialize(_ configuration: RevFoxConfiguration) {}
@@ -167,7 +193,15 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         previousId: String?,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody {
-        throw RevFoxError.offline
+        let answer = lock.withLock { () -> CustomerAnswer in
+            _customerRequests.append((customerId, previousId))
+            return _customerAnswer
+        }
+
+        switch answer {
+        case let .success(body): return body
+        case let .failure(error): throw error
+        }
     }
 
     func sendTransferEvent(customerId: String, jws: String) async throws
@@ -197,6 +231,8 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
 
     private var _purchaseAnswer: PurchaseAnswer
     private var _purchaseRequests: [(customerId: String, jws: String)] = []
+    private var _customerAnswer: CustomerAnswer = .failure(.offline)
+    private var _customerRequests: [(customerId: String, previousId: String?)] = []
     private let lock = NSLock()
 }
 
@@ -248,6 +284,24 @@ extension TransactionResponseBody {
             commissionPercentage: 0.3,
             taxPercentage: 0,
             benefits: benefits
+        )
+    }
+}
+
+extension CustomerResponseBody {
+    static func stub(
+        customerId: String = "customer-1",
+        hadPurchases: Bool? = nil,
+        benefits: [String]? = nil,
+        purchases: [PurchaseStatusResponseBody]? = nil
+    ) -> CustomerResponseBody {
+        CustomerResponseBody(
+            success: true,
+            eventType: "CUSTOMER",
+            customerId: customerId,
+            hadPurchases: hadPurchases,
+            benefits: benefits,
+            purchases: purchases
         )
     }
 }
