@@ -150,8 +150,17 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         case failure(RevFoxError)
     }
 
-    init(purchaseAnswer: PurchaseAnswer = .failure(.offline)) {
+    enum TransferAnswer {
+        case success(TransferResponseBody)
+        case failure(RevFoxError)
+    }
+
+    init(
+        purchaseAnswer: PurchaseAnswer = .failure(.offline),
+        transferAnswer: TransferAnswer = .failure(.offline)
+    ) {
         _purchaseAnswer = purchaseAnswer
+        _transferAnswer = transferAnswer
     }
 
     var purchaseAnswer: PurchaseAnswer {
@@ -170,6 +179,15 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
 
     var customerRequests: [(customerId: String, previousId: String?)] {
         lock.withLock { _customerRequests }
+    }
+
+    var transferAnswer: TransferAnswer {
+        get { lock.withLock { _transferAnswer } }
+        set { lock.withLock { _transferAnswer = newValue } }
+    }
+
+    var transferRequests: [(customerId: String, jws: String)] {
+        lock.withLock { _transferRequests }
     }
 
     /// Suspends until at least `count` customer events have arrived.
@@ -207,7 +225,15 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     func sendTransferEvent(customerId: String, jws: String) async throws
         -> TransferResponseBody
     {
-        throw RevFoxError.offline
+        let answer = lock.withLock { () -> TransferAnswer in
+            _transferRequests.append((customerId, jws))
+            return _transferAnswer
+        }
+
+        switch answer {
+        case let .success(body): return body
+        case let .failure(error): throw error
+        }
     }
 
     func sendPurchaseEvent(customerId: String, jws: String) async throws
@@ -233,6 +259,8 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     private var _purchaseRequests: [(customerId: String, jws: String)] = []
     private var _customerAnswer: CustomerAnswer = .failure(.offline)
     private var _customerRequests: [(customerId: String, previousId: String?)] = []
+    private var _transferAnswer: TransferAnswer
+    private var _transferRequests: [(customerId: String, jws: String)] = []
     private let lock = NSLock()
 }
 
@@ -312,6 +340,26 @@ extension CustomerResponseBody {
             hadPurchases: hadPurchases,
             benefits: benefits,
             purchases: purchases
+        )
+    }
+}
+
+extension TransferResponseBody {
+    static func stub(
+        customerId: String = "customer-2",
+        from: String = "customer-1"
+    ) -> TransferResponseBody {
+        TransferResponseBody(
+            success: true,
+            eventType: "TRANSFER",
+            customerId: customerId,
+            transfer: TransferRecordResponseBody(
+                id: "transfer-1",
+                projectId: "project-1",
+                transferedFrom: from,
+                transferedTo: customerId,
+                date: 1_000_000_000
+            )
         )
     }
 }
@@ -420,5 +468,32 @@ struct SubmitterHarness {
             ledger: ledger,
             benefitMap: benefitMap
         )
+    }
+}
+
+struct LinkerHarness {
+    let backend: FakeBackendClient
+    let ledger: PreferencesTransactionLedger
+    let benefitMap: PreferencesBenefitMapStore
+    let submitter: TransactionSubmitter
+    let linker: TransactionLinker
+
+    init(
+        transferAnswer: FakeBackendClient.TransferAnswer,
+        purchaseAnswer: FakeBackendClient.PurchaseAnswer = .failure(.offline)
+    ) {
+        let preferences = InMemoryPreferences()
+        backend = FakeBackendClient(
+            purchaseAnswer: purchaseAnswer,
+            transferAnswer: transferAnswer
+        )
+        ledger = PreferencesTransactionLedger(preferences: preferences)
+        benefitMap = PreferencesBenefitMapStore(preferences: preferences)
+        submitter = TransactionSubmitter(
+            backendClient: backend,
+            ledger: ledger,
+            benefitMap: benefitMap
+        )
+        linker = TransactionLinker(backendClient: backend, submitter: submitter)
     }
 }
