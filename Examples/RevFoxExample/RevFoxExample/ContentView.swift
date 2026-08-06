@@ -32,6 +32,7 @@ struct ContentView: View {
     @State private var packageStatus = "No package loaded."
     @State private var purchaseStatus = "No purchase attempted."
     @State private var purchasingProductId: String?
+    @State private var restoreStatus = "No restore attempted."
 
     var body: some View {
         NavigationStack {
@@ -132,6 +133,14 @@ struct ContentView: View {
                         Text(purchaseStatus)
                             .font(.footnote.monospaced())
                     }
+                }
+
+                Section("Restore") {
+                    Button("Restore purchases") {
+                        Task { await restore() }
+                    }
+                    Text(restoreStatus)
+                        .font(.footnote.monospaced())
                 }
 
                 if let customer {
@@ -292,6 +301,35 @@ struct ContentView: View {
             )
         } catch {
             purchaseStatus = "failed: \(error)"
+        }
+    }
+
+    private func restore() async {
+        restoreStatus = "Restoring…"
+
+        do {
+            let customer = try await RevFox.shared.restorePurchases()
+            restoreStatus = """
+                restored · \(customer.purchases.count) purchase(s)
+                benefits: \(customer.benefits.isEmpty ? "—" : customer.benefits.joined(separator: ", "))
+                """
+            Launch.log.notice(
+                """
+                restore success \
+                benefits=\(customer.benefits.joined(separator: ","), privacy: .public) \
+                purchases=\(customer.purchases.count, privacy: .public)
+                """
+            )
+        } catch let error as RevFoxError {
+            restoreStatus = "failed: \(error.code) — \(error.message)"
+            Launch.log.error(
+                """
+                restore failed code=\(error.code, privacy: .public) \
+                message=\(error.message, privacy: .public)
+                """
+            )
+        } catch {
+            restoreStatus = "failed: \(error)"
         }
     }
 

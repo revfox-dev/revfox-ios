@@ -216,6 +216,7 @@ public final class RevFox: @unchecked Sendable {
     /// the observer's callbacks need it. Assigned at the end of `init` and
     /// never read before then.
     private(set) var transactionObserver: TransactionObserver!
+    private(set) var purchaseRestorer: PurchaseRestorer!
 
     private var identity: CustomerIdentityStore.Identity?
     private var customer: RevFoxCustomer?
@@ -273,6 +274,16 @@ public final class RevFox: @unchecked Sendable {
             submitter: submitter,
             context: { [weak self] in self?.currentContext() },
             onCustomer: { [weak self] customer in self?.apply(customer) }
+        )
+
+        purchaseRestorer = PurchaseRestorer(
+            feed: transactionFeed,
+            linker: TransactionLinker(
+                backendClient: backendClient,
+                submitter: submitter
+            ),
+            backendClient: backendClient,
+            context: { [weak self] in self?.currentContext() }
         )
     }
 }
