@@ -140,6 +140,31 @@ struct PurchaseRestorerTests {
         #expect(backend.purchaseRequests.isEmpty)
     }
 
+    @Test("Family-shared entitlements are never sent")
+    func familySharedAreSkipped() async throws {
+        let backend = FakeBackendClient(transferAnswer: .success(.stub()))
+        backend.customerAnswer = .success(.stub())
+        let feed = FakeTransactionFeed(
+            owned: [
+                .verified(
+                    FakeStoreTransaction(
+                        id: 42,
+                        ownership: .familyShared,
+                        jws: "signed-42"
+                    )
+                ),
+                .verified(FakeStoreTransaction(id: 43, jws: "signed-43")),
+            ]
+        )
+
+        _ = try await makeRestorer(feed: feed, backend: backend).restore()
+
+        // Transferring the shared one would take the subscription off whoever
+        // bought it. The customer's own purchase still restores.
+        #expect(backend.transferRequests.map(\.jws) == ["signed-43"])
+        #expect(backend.purchaseRequests.isEmpty)
+    }
+
     @Test("Failing to link everything throws")
     func totalFailureThrows() async {
         let backend = FakeBackendClient(transferAnswer: .failure(.offline))

@@ -34,7 +34,7 @@ actor PurchaseRestorer {
             )
         }
 
-        let owned = await entitlements()
+        let owned = restorable(await entitlements())
         var linked = 0
         var lastFailure: RevFoxError?
 
@@ -84,6 +84,27 @@ actor PurchaseRestorer {
         }
 
         return verified(await feed.currentEntitlements())
+    }
+
+    /// A purchase shared through Family Sharing has more than one legitimate
+    /// holder, but the backend records exactly one owner per transaction and a
+    /// `TRANSFER` moves the whole renewal chain. Restoring one here would take
+    /// the subscription off the person who actually bought it, and their only
+    /// recovery would be to yank it back. Left alone until the backend can
+    /// model a shared entitlement.
+    private func restorable(
+        _ transactions: [any StoreTransactionRepresenting]
+    ) -> [any StoreTransactionRepresenting] {
+        transactions.filter { transaction in
+            guard transaction.ownership == .familyShared else { return true }
+            log.notice(
+                """
+                not restoring family-shared transaction \(transaction.id) for \
+                \(transaction.productId)
+                """
+            )
+            return false
+        }
     }
 
     private func verified(
