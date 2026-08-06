@@ -59,4 +59,46 @@ extension RevFox {
         apply(customer)
         return customer
     }
+
+    /// Signs the current customer out, leaving RevFox running anonymously
+    /// again.
+    ///
+    /// Anything the previous customer was entitled to stops being reported
+    /// immediately, so a paywall observing ``customerUpdates`` locks without
+    /// waiting for the network. Purchases made from here on belong to a new
+    /// anonymous customer until you call ``setCustomer(id:)`` again.
+    ///
+    /// - Throws: ``RevFoxError`` if nobody is signed in.
+    public func clearCustomer() throws {
+        try ensureInitialized()
+
+        guard let current = currentIdentity() else {
+            throw RevFoxError(
+                code: "not_initialized",
+                message: "Call RevFox.shared.initialize(_:) first."
+            )
+        }
+
+        guard !current.isAnonymous else {
+            // Minting a second anonymous identity would orphan whatever the
+            // first one bought, with nothing left pointing at it.
+            throw RevFoxError(
+                code: "already_anonymous",
+                message: "There is no signed-in customer to clear."
+            )
+        }
+
+        let next = identityStore.anonymous()
+        persist(next)
+        // Replaces the cached snapshot as well as feeding the update stream,
+        // so nothing is left describing the customer who just signed out.
+        apply(
+            RevFoxCustomer(
+                id: next.id,
+                isAnonymous: true,
+                benefits: [],
+                purchases: []
+            )
+        )
+    }
 }
