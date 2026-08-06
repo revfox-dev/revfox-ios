@@ -252,6 +252,16 @@ extension RevFoxError {
             userInfo: [RevFoxError.httpStatusKey: "\(status)"]
         )
     }
+
+    /// The shape the backend's plain-text validation failures arrive in, once
+    /// `mapErrorResponse` has failed to decode them as JSON.
+    static func badRequest(_ message: String) -> RevFoxError {
+        RevFoxError(
+            code: "http_400",
+            message: message,
+            userInfo: [RevFoxError.httpStatusKey: "400"]
+        )
+    }
 }
 
 extension TransactionResponseBody {
