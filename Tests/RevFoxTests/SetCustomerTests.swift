@@ -42,6 +42,16 @@ struct SetCustomerTests {
         return sdk
     }
 
+    /// Suspends until the launch sync has applied a customer.
+    ///
+    /// Waiting on the request count is not enough — the fake records a request
+    /// before the SDK has done anything with the answer.
+    private func waitForCachedCustomer(_ sdk: RevFox) async {
+        for _ in 0..<1000 where sdk.currentCustomer == nil {
+            await Task.yield()
+        }
+    }
+
     @Test("Signing in from anonymous tells the backend where to merge from")
     func anonymousSignInSendsPreviousId() async throws {
         let backend = FakeBackendClient()
@@ -85,7 +95,7 @@ struct SetCustomerTests {
             .stub(customerId: "alice", benefits: ["pro"])
         )
         let sdk = try makeSDK(backend: backend, customerId: "alice")
-        await backend.waitForCustomerRequests(1)
+        await waitForCachedCustomer(sdk)
         let before = backend.customerRequests.count
 
         let customer = try await sdk.setCustomer(id: "alice")
@@ -165,10 +175,12 @@ struct SetCustomerTests {
         let backend = FakeBackendClient()
         let sdk = try makeSDK(backend: backend)
         await backend.waitForCustomerRequests(1)
+        let before = backend.customerRequests.count
 
         await #expect(throws: RevFoxError.self) {
             _ = try await sdk.setCustomer(id: "   ")
         }
+        #expect(backend.customerRequests.count == before)
     }
 
     @Test("A signed-in customer reaches the cache and the update stream")

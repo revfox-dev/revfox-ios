@@ -101,7 +101,7 @@ public final class RevFox: @unchecked Sendable {
     private func syncCustomer(_ identity: CustomerIdentityStore.Identity) {
         Task {
             do {
-                self.apply(try await self.requestCustomer(identity))
+                self.apply(try await self.requestCustomer(identity), for: identity)
             } catch {
                 // Offline or backend failure is not fatal — the cached snapshot
                 // stays in place and the backend catches up on a later sync.
@@ -123,6 +123,25 @@ public final class RevFox: @unchecked Sendable {
     func apply(_ customer: RevFoxCustomer) {
         customerCache.write(customer)
         emitCustomer(customer)
+    }
+
+    /// Applies a customer only while it still describes who we are.
+    ///
+    /// The launch sync runs detached and can finish after `setCustomer(id:)`
+    /// has already moved on. Applying its answer then would put the previous
+    /// customer's entitlements back.
+    func apply(
+        _ customer: RevFoxCustomer,
+        for identity: CustomerIdentityStore.Identity
+    ) {
+        let currentId = currentIdentity()?.id
+        guard currentId == identity.id else {
+            log.notice(
+                "discarding a customer for \(identity.id); the current customer is now \(currentId ?? "none")"
+            )
+            return
+        }
+        apply(customer)
     }
 
     private func emitCustomer(_ customer: RevFoxCustomer) {
