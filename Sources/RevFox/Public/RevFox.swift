@@ -26,7 +26,9 @@ public final class RevFox: @unchecked Sendable {
             preferences.write(key: PreferencesKey.apiKeyHash, value: hash)
         }
 
-        let identity = resolveIdentity(configuration: configuration)
+        let identity = identityStore.resolve(
+            configuredId: configuration.customerId
+        )
         persist(identity)
 
         if let cached = customerCache.read() {
@@ -39,6 +41,10 @@ public final class RevFox: @unchecked Sendable {
 
     public var currentCustomerId: String? {
         stateLock.withLock { identity?.id }
+    }
+
+    func currentIdentity() -> CustomerIdentityStore.Identity? {
+        stateLock.withLock { identity }
     }
 
     public var currentCustomer: RevFoxCustomer? {
@@ -64,65 +70,12 @@ public final class RevFox: @unchecked Sendable {
         }
     }
 
-    /// Decides which customer this launch belongs to, based on the identity
-    /// passed in the configuration and the one persisted by earlier launches.
-    private func resolveIdentity(
-        configuration: RevFoxConfiguration
-    ) -> Identity {
-        let storedId: String?
-        do {
-            storedId = try keychain.read(key: KeychainKey.customerId)
-        } catch {
-            storedId = nil
-            log.error(
-                "failed to read stored customer id: \(String(describing: error))"
-            )
-        }
-        let storedIsAnonymous =
-            preferences.read(key: PreferencesKey.isAnonymous) == "1"
-
-        switch (configuration.customerId, storedId) {
-        case let (configuredId?, storedId?) where configuredId != storedId:
-            // The app identified a different customer than the one we ran as
-            // last time. The backend aliases the previous id and reports
-            // whether it owned purchases worth transferring.
-            return Identity(
-                id: configuredId,
-                isAnonymous: false,
-                previousId: storedId
-            )
-        case let (configuredId?, _):
-            return Identity(id: configuredId, isAnonymous: false)
-        case let (nil, storedId?):
-            return Identity(id: storedId, isAnonymous: storedIsAnonymous)
-        case (nil, nil):
-            // Bare UUID so the same value can be handed to Apple as an
-            // appAccountToken later on.
-            return Identity(id: UUID().uuidString, isAnonymous: true)
-        }
-    }
-
-    private func persist(_ identity: Identity) {
+    func persist(_ identity: CustomerIdentityStore.Identity) {
         if identity.previousId != nil {
             customerCache.clear()
         }
 
-        do {
-            try keychain.write(
-                key: KeychainKey.customerId,
-                value: identity.id
-            )
-        } catch {
-            // A customer id that cannot be persisted means the next launch
-            // starts over as a new anonymous customer.
-            log.error(
-                "failed to persist customer id: \(String(describing: error))"
-            )
-        }
-        preferences.write(
-            key: PreferencesKey.isAnonymous,
-            value: identity.isAnonymous ? "1" : "0"
-        )
+        identityStore.persist(identity)
 
         stateLock.withLock {
             self.identity = identity
@@ -132,7 +85,7 @@ public final class RevFox: @unchecked Sendable {
         }
     }
 
-    private func syncCustomer(_ identity: Identity) {
+    private func syncCustomer(_ identity: CustomerIdentityStore.Identity) {
         Task {
             do {
                 let response = try await self.backendClient.sendCustomerEvent(
@@ -185,8 +138,7 @@ public final class RevFox: @unchecked Sendable {
         transactionLedger.clear()
         benefitMap.clear()
         preferences.delete(key: PreferencesKey.apiKeyHash)
-        preferences.delete(key: PreferencesKey.isAnonymous)
-        try? keychain.delete(key: KeychainKey.customerId)
+        identityStore.clear()
 
         stateLock.withLock {
             customer = nil
@@ -221,17 +173,11 @@ public final class RevFox: @unchecked Sendable {
         }
     }
 
-    private struct Identity {
-        let id: String
-        let isAnonymous: Bool
-        var previousId: String?
-    }
-
     private typealias Continuation = AsyncStream<RevFoxCustomer>.Continuation
 
     private var configuration: RevFoxConfiguration?
     let backendClient: BackendClient
-    private let keychain: KeychainStoring
+    let identityStore: CustomerIdentityStore
     private let preferences: PreferencesStoring
     private let customerCache: CustomerCaching
     let transactionLedger: TransactionLedgering
@@ -243,7 +189,7 @@ public final class RevFox: @unchecked Sendable {
     /// never read before then.
     private(set) var transactionObserver: TransactionObserver!
 
-    private var identity: Identity?
+    private var identity: CustomerIdentityStore.Identity?
     private var customer: RevFoxCustomer?
     private var continuations: [UUID: Continuation] = [:]
     private let stateLock = NSLock()
@@ -275,7 +221,10 @@ public final class RevFox: @unchecked Sendable {
         transactionFeed: TransactionFeeding
     ) {
         self.preferences = preferences
-        self.keychain = keychain
+        identityStore = CustomerIdentityStore(
+            keychain: keychain,
+            preferences: preferences
+        )
         self.backendClient = backendClient
         self.customerCache = customerCache
         self.transactionLedger = transactionLedger
