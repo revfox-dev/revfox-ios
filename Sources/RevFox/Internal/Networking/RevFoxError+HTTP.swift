@@ -52,4 +52,15 @@ extension RevFoxError {
         }
         return httpStatus == 422 || Self.permanentRejectionCodes.contains(code)
     }
+
+    /// The shape a failure takes when the backend never answered at all —
+    /// no HTTP status, so `isPermanentRejection` is false and the caller
+    /// retries.
+    static func networkFailure(underlying: any Error) -> RevFoxError {
+        RevFoxError(
+            code: "network_failure",
+            message: "Could not reach the RevFox backend.",
+            userInfo: ["underlyingError": String(describing: underlying)]
+        )
+    }
 }

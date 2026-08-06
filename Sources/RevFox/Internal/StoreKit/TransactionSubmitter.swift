@@ -72,13 +72,7 @@ actor TransactionSubmitter {
                 finishesTransactions: finishesTransactions
             )
         } catch {
-            return .deferred(
-                RevFoxError(
-                    code: "network_failure",
-                    message: "Could not reach the RevFox backend.",
-                    userInfo: ["underlyingError": String(describing: error)]
-                )
-            )
+            return .deferred(.networkFailure(underlying: error))
         }
 
         learnBenefits(from: response)

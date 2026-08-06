@@ -61,13 +61,7 @@ actor TransactionLinker {
                     : .deferred(error)
             }
         } catch {
-            return .deferred(
-                RevFoxError(
-                    code: "network_failure",
-                    message: "Could not reach the RevFox backend.",
-                    userInfo: ["underlyingError": String(describing: error)]
-                )
-            )
+            return .deferred(.networkFailure(underlying: error))
         }
     }
 
