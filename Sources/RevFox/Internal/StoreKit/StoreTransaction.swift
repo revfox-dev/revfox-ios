@@ -54,6 +54,10 @@ protocol TransactionFeeding: Sendable {
     func unfinished() async -> [StoreTransactionResult]
     /// What the customer currently owns, per Apple.
     func currentEntitlements() async -> [StoreTransactionResult]
+    /// Forces a refresh against the App Store. Shows an App Store credentials
+    /// prompt, so it is only worth reaching for when there is nothing else to
+    /// show the customer.
+    func sync() async throws
 }
 
 // MARK: - StoreKit-backed implementation
@@ -107,6 +111,10 @@ struct SystemTransactionFeed: TransactionFeeding {
 
     func currentEntitlements() async -> [StoreTransactionResult] {
         await collect(StoreKit.Transaction.currentEntitlements)
+    }
+
+    func sync() async throws {
+        try await AppStore.sync()
     }
 
     private func collect<S: AsyncSequence & Sendable>(

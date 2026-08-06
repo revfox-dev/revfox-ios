@@ -116,13 +116,32 @@ final class FakeStoreTransaction: StoreTransactionRepresenting, @unchecked Senda
     private let lock = NSLock()
 }
 
-struct FakeTransactionFeed: TransactionFeeding {
-    var pending: [StoreTransactionResult] = []
-    var owned: [StoreTransactionResult] = []
-    var streamed: [StoreTransactionResult] = []
+final class FakeTransactionFeed: TransactionFeeding, @unchecked Sendable {
+
+    init(
+        pending: [StoreTransactionResult] = [],
+        owned: [StoreTransactionResult] = [],
+        streamed: [StoreTransactionResult] = [],
+        ownedAfterSync: [StoreTransactionResult]? = nil,
+        syncError: Error? = nil
+    ) {
+        self.pending = pending
+        self.owned = owned
+        self.streamed = streamed
+        self.ownedAfterSync = ownedAfterSync
+        self.syncError = syncError
+    }
+
+    var pending: [StoreTransactionResult]
+    var streamed: [StoreTransactionResult]
+    /// What a refresh turns up, when the first read found nothing.
+    var ownedAfterSync: [StoreTransactionResult]?
+    var syncError: Error?
+
+    private(set) var syncCount = 0
 
     var updates: AsyncStream<StoreTransactionResult> {
-        AsyncStream { continuation in
+        AsyncStream { [streamed] continuation in
             for result in streamed {
                 continuation.yield(result)
             }
@@ -131,7 +150,21 @@ struct FakeTransactionFeed: TransactionFeeding {
     }
 
     func unfinished() async -> [StoreTransactionResult] { pending }
-    func currentEntitlements() async -> [StoreTransactionResult] { owned }
+
+    func currentEntitlements() async -> [StoreTransactionResult] {
+        lock.withLock { owned }
+    }
+
+    func sync() async throws {
+        lock.withLock { syncCount += 1 }
+        if let syncError { throw syncError }
+        if let ownedAfterSync {
+            lock.withLock { owned = ownedAfterSync }
+        }
+    }
+
+    private var owned: [StoreTransactionResult]
+    private let lock = NSLock()
 }
 
 // MARK: - Backend
@@ -190,6 +223,13 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         lock.withLock { _transferRequests }
     }
 
+    /// Answers consumed one per call, for tests that need transfers to differ.
+    /// Falls back to `transferAnswer` once exhausted.
+    var transferAnswerSequence: [TransferAnswer] {
+        get { lock.withLock { _transferAnswerSequence } }
+        set { lock.withLock { _transferAnswerSequence = newValue } }
+    }
+
     /// Suspends until at least `count` customer events have arrived.
     ///
     /// `initialize(_:)` fires one on a detached task, so a test that asserts on
@@ -227,6 +267,9 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     {
         let answer = lock.withLock { () -> TransferAnswer in
             _transferRequests.append((customerId, jws))
+            if !_transferAnswerSequence.isEmpty {
+                return _transferAnswerSequence.removeFirst()
+            }
             return _transferAnswer
         }
 
@@ -261,6 +304,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     private var _customerRequests: [(customerId: String, previousId: String?)] = []
     private var _transferAnswer: TransferAnswer
     private var _transferRequests: [(customerId: String, jws: String)] = []
+    private var _transferAnswerSequence: [TransferAnswer] = []
     private let lock = NSLock()
 }
 
