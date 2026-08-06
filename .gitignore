@@ -6,3 +6,8 @@ DerivedData/
 .swiftpm/configuration/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+
+# Agent scratch — worktrees, SDD ledgers, plans and specs. Never part of the package.
+/.claude/worktrees/
+/.superpowers/
+/docs/superpowers/
