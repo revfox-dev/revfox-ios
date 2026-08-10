@@ -6,7 +6,7 @@
 import Foundation
 import StoreKit
 
-extension Product {
+extension StoreProductRepresenting {
     func toPublic() -> RevFoxProduct? {
         guard let kind = RevFoxProductKind(type) else { return nil }
 
@@ -19,12 +19,40 @@ extension Product {
             displayPrice: displayPrice,
             currencyCode: priceFormatStyle.currencyCode,
             currencySymbol: priceFormatStyle.locale.currencySymbol,
-            subscriptionPeriod: subscription?.subscriptionPeriod.toPublic(),
-            subscriptionGroupId: subscription?.subscriptionGroupID,
+            subscriptionPeriod: subscriptionInfo.flatMap(\.period),
+            subscriptionGroupId: subscriptionInfo?.groupId,
             isFamilyShareable: isFamilyShareable,
-            introductoryOffer: subscription?.introductoryOffer?.toPublic(),
-            promotionalOffers: subscription?.promotionalOffers
+            introductoryOffer: subscriptionInfo?.introductory?.toPublic(),
+            // An offer this SDK cannot describe is dropped; the product it
+            // belongs to is still sellable without it.
+            promotionalOffers: subscriptionInfo?.promotional
                 .compactMap { $0.toPublic() } ?? []
+        )
+    }
+}
+
+extension StoreSubscriptionRepresenting {
+    var period: RevFoxSubscriptionPeriod? {
+        guard let unit = RevFoxPeriodUnit(periodUnit) else { return nil }
+        return RevFoxSubscriptionPeriod(unit: unit, value: periodValue)
+    }
+}
+
+extension StoreOfferRepresenting {
+    func toPublic() -> RevFoxOffer? {
+        guard let kind = RevFoxOfferKind(type),
+            let paymentMode = RevFoxOfferPaymentMode(paymentMode),
+            let unit = RevFoxPeriodUnit(periodUnit)
+        else { return nil }
+
+        return RevFoxOffer(
+            id: id,
+            kind: kind,
+            paymentMode: paymentMode,
+            price: price,
+            displayPrice: displayPrice,
+            period: RevFoxSubscriptionPeriod(unit: unit, value: periodValue),
+            periodCount: periodCount
         )
     }
 }
@@ -42,13 +70,6 @@ extension RevFoxProductKind {
     }
 }
 
-extension Product.SubscriptionPeriod {
-    func toPublic() -> RevFoxSubscriptionPeriod? {
-        guard let unit = RevFoxPeriodUnit(unit) else { return nil }
-        return RevFoxSubscriptionPeriod(unit: unit, value: value)
-    }
-}
-
 extension RevFoxPeriodUnit {
     init?(_ unit: Product.SubscriptionPeriod.Unit) {
         switch unit {
@@ -58,25 +79,6 @@ extension RevFoxPeriodUnit {
         case .year: self = .year
         default: return nil
         }
-    }
-}
-
-extension Product.SubscriptionOffer {
-    func toPublic() -> RevFoxOffer? {
-        guard let kind = RevFoxOfferKind(type),
-            let paymentMode = RevFoxOfferPaymentMode(paymentMode),
-            let period = period.toPublic()
-        else { return nil }
-
-        return RevFoxOffer(
-            id: id,
-            kind: kind,
-            paymentMode: paymentMode,
-            price: price,
-            displayPrice: displayPrice,
-            period: period,
-            periodCount: periodCount
-        )
     }
 }
 

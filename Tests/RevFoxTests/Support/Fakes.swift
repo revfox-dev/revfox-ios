@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import StoreKit
 
 @testable import RevFox
 
@@ -165,6 +166,87 @@ final class FakeTransactionFeed: TransactionFeeding, @unchecked Sendable {
 
     private var owned: [StoreTransactionResult]
     private let lock = NSLock()
+}
+
+// MARK: - Store products
+
+/// A product the tests can construct, which `StoreKit.Product` cannot be.
+struct FakeStoreProduct: StoreProductRepresenting {
+    var id: String = "pro_monthly"
+    var type: Product.ProductType = .autoRenewable
+    var displayName: String = "Pro Monthly"
+    var description: String = "Everything, every month"
+    var price: Decimal = 9.99
+    var displayPrice: String = "$9.99"
+    var priceFormatStyle: Decimal.FormatStyle.Currency = .init(
+        code: "USD",
+        locale: Locale(identifier: "en_US")
+    )
+    var isFamilyShareable: Bool = false
+    var subscription: FakeStoreSubscription?
+
+    var subscriptionInfo: (any StoreSubscriptionRepresenting)? { subscription }
+
+    init(
+        id: String = "pro_monthly",
+        type: Product.ProductType = .autoRenewable,
+        displayName: String = "Pro Monthly",
+        description: String = "Everything, every month",
+        price: Decimal = 9.99,
+        displayPrice: String = "$9.99",
+        priceFormatStyle: Decimal.FormatStyle.Currency = .init(
+            code: "USD",
+            locale: Locale(identifier: "en_US")
+        ),
+        isFamilyShareable: Bool = false,
+        subscriptionInfo: FakeStoreSubscription? = nil
+    ) {
+        self.id = id
+        self.type = type
+        self.displayName = displayName
+        self.description = description
+        self.price = price
+        self.displayPrice = displayPrice
+        self.priceFormatStyle = priceFormatStyle
+        self.isFamilyShareable = isFamilyShareable
+        subscription = subscriptionInfo
+    }
+}
+
+struct FakeStoreSubscription: StoreSubscriptionRepresenting {
+    var groupId: String = "group-1"
+    var periodUnit: Product.SubscriptionPeriod.Unit = .month
+    var periodValue: Int = 1
+    var introductoryOffer: FakeStoreOffer?
+    var promotionalOffers: [FakeStoreOffer] = []
+
+    var introductory: (any StoreOfferRepresenting)? { introductoryOffer }
+    var promotional: [any StoreOfferRepresenting] { promotionalOffers }
+
+    init(
+        groupId: String = "group-1",
+        periodUnit: Product.SubscriptionPeriod.Unit = .month,
+        periodValue: Int = 1,
+        introductory: FakeStoreOffer? = nil,
+        promotional: [FakeStoreOffer] = []
+    ) {
+        self.groupId = groupId
+        self.periodUnit = periodUnit
+        self.periodValue = periodValue
+        introductoryOffer = introductory
+        promotionalOffers = promotional
+    }
+}
+
+struct FakeStoreOffer: StoreOfferRepresenting {
+    var id: String?
+    var type: Product.SubscriptionOffer.OfferType = .promotional
+    var paymentMode: Product.SubscriptionOffer.PaymentMode = .payUpFront
+    var price: Decimal = 4.99
+    var displayPrice: String = "$4.99"
+    var periodUnit: Product.SubscriptionPeriod.Unit = .month
+    var periodValue: Int = 1
+    var periodCount: Int = 1
 }
 
 // MARK: - Backend
