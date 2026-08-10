@@ -1,6 +1,10 @@
 import CryptoKit
 import Foundation
 
+#if canImport(UIKit)
+    import UIKit
+#endif
+
 public final class RevFox: @unchecked Sendable {
     public static let shared = RevFox()
 
@@ -37,6 +41,7 @@ public final class RevFox: @unchecked Sendable {
 
         syncCustomer(transition)
         startObservingTransactions()
+        startObservingForeground()
     }
 
     public var currentCustomerId: String? {
@@ -114,6 +119,30 @@ public final class RevFox: @unchecked Sendable {
                 log.error("customer sync failed: \(String(describing: error))")
             }
         }
+    }
+
+    /// Re-reads the customer every time the app comes back to the foreground.
+    ///
+    /// Renewals, expiries, refunds and purchases made on another device all
+    /// land on the backend while this process is asleep. Without this, the
+    /// snapshot cached at launch is the only thing a paywall ever sees.
+    private func startObservingForeground() {
+        #if canImport(UIKit)
+            foregroundObserver = notificationCenter.addObserver(
+                forName: UIApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: nil
+            ) { [weak self] _ in
+                self?.refreshCustomer()
+            }
+        #endif
+    }
+
+    private func refreshCustomer() {
+        guard let identity = currentIdentity() else { return }
+        // `.unchanged`, never `.merged`: a refresh reports who we already are.
+        // Handing the backend a previous id here would alias on every launch.
+        syncCustomer(.unchanged(identity))
     }
 
     /// Begins watching the store and replays anything an earlier run could not
@@ -207,6 +236,7 @@ public final class RevFox: @unchecked Sendable {
     let backendClient: BackendClient
     let identityStore: CustomerIdentityStore
     private let preferences: PreferencesStoring
+    private let notificationCenter: NotificationCenter
     private let customerCache: CustomerCaching
     let transactionLedger: TransactionLedgering
     let benefitMap: BenefitMapStoring
@@ -217,6 +247,8 @@ public final class RevFox: @unchecked Sendable {
     /// never read before then.
     private(set) var transactionObserver: TransactionObserver!
     private(set) var purchaseRestorer: PurchaseRestorer!
+
+    private var foregroundObserver: NSObjectProtocol?
 
     private var identity: CustomerIdentityStore.Identity?
     private var customer: RevFoxCustomer?
@@ -247,9 +279,11 @@ public final class RevFox: @unchecked Sendable {
         customerCache: CustomerCaching,
         transactionLedger: TransactionLedgering,
         benefitMap: BenefitMapStoring,
-        transactionFeed: TransactionFeeding
+        transactionFeed: TransactionFeeding,
+        notificationCenter: NotificationCenter = .default
     ) {
         self.preferences = preferences
+        self.notificationCenter = notificationCenter
         identityStore = CustomerIdentityStore(
             keychain: keychain,
             preferences: preferences
