@@ -26,16 +26,16 @@ public final class RevFox: @unchecked Sendable {
             preferences.write(key: PreferencesKey.apiKeyHash, value: hash)
         }
 
-        let identity = identityStore.resolve(
+        let transition = identityStore.resolve(
             configuredId: configuration.customerId
         )
-        persist(identity)
+        persist(transition)
 
         if let cached = customerCache.read() {
             emitCustomer(cached)
         }
 
-        syncCustomer(identity)
+        syncCustomer(transition)
         startObservingTransactions()
     }
 
@@ -70,8 +70,10 @@ public final class RevFox: @unchecked Sendable {
         }
     }
 
-    func persist(_ identity: CustomerIdentityStore.Identity) {
-        if identity.previousId != nil {
+    func persist(_ transition: CustomerIdentityStore.Transition) {
+        let identity = transition.identity
+
+        if transition.discardsCachedCustomer {
             customerCache.clear()
         }
 
@@ -79,7 +81,7 @@ public final class RevFox: @unchecked Sendable {
 
         stateLock.withLock {
             self.identity = identity
-            if identity.previousId != nil {
+            if transition.discardsCachedCustomer {
                 customer = nil
             }
         }
@@ -88,20 +90,24 @@ public final class RevFox: @unchecked Sendable {
     /// Tells the backend who this install is running as, and returns the
     /// customer it answers with.
     func requestCustomer(
-        _ identity: CustomerIdentityStore.Identity
+        _ transition: CustomerIdentityStore.Transition
     ) async throws -> RevFoxCustomer {
+        let identity = transition.identity
         let response = try await backendClient.sendCustomerEvent(
             customerId: identity.id,
-            previousId: identity.previousId,
+            previousId: transition.previousId,
             attributes: ["anonymous": identity.isAnonymous ? "1" : "0"]
         )
         return response.toPublic(isAnonymous: identity.isAnonymous)
     }
 
-    private func syncCustomer(_ identity: CustomerIdentityStore.Identity) {
+    private func syncCustomer(_ transition: CustomerIdentityStore.Transition) {
         Task {
             do {
-                self.apply(try await self.requestCustomer(identity), for: identity)
+                self.apply(
+                    try await self.requestCustomer(transition),
+                    for: transition.identity
+                )
             } catch {
                 // Offline or backend failure is not fatal — the cached snapshot
                 // stays in place and the backend catches up on a later sync.

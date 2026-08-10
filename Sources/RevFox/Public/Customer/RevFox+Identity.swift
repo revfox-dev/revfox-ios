@@ -42,20 +42,21 @@ extension RevFox {
             )
         }
 
-        guard current.id != id else {
+        let transition = identityStore.identified(as: id, from: current)
+
+        if case .unchanged = transition {
             if let cached = currentCustomer { return cached }
-            let customer = try await requestCustomer(current)
+            let customer = try await requestCustomer(transition)
             apply(customer)
             return customer
         }
 
-        let next = identityStore.identified(as: id, from: current)
         // Deliberately before `persist`: until the backend has taken the
         // change, staying as we are is what lets a later call merge the same
         // purchases. Writing the new id down first would strand them.
-        let customer = try await requestCustomer(next)
+        let customer = try await requestCustomer(transition)
 
-        persist(next)
+        persist(transition)
         apply(customer)
         return customer
     }
@@ -88,13 +89,13 @@ extension RevFox {
             )
         }
 
-        let next = identityStore.anonymous()
-        persist(next)
+        let transition = identityStore.signedOut()
+        persist(transition)
         // Replaces the cached snapshot as well as feeding the update stream,
         // so nothing is left describing the customer who just signed out.
         apply(
             RevFoxCustomer(
-                id: next.id,
+                id: transition.identity.id,
                 isAnonymous: true,
                 benefits: [],
                 purchases: []

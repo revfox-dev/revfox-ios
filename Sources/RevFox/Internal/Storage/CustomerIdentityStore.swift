@@ -5,7 +5,8 @@
 
 import Foundation
 
-/// Who this install is running as, and the only thing that writes that down.
+/// Who this install is running as, and the only thing that decides when that
+/// changes.
 ///
 /// The id outlives the process — every backend call is keyed on it — so it
 /// lives in the keychain, where it also survives a reinstall. Whether it is
@@ -17,12 +18,50 @@ import Foundation
 /// tell the backend, and must not write it down until the backend agrees.
 final class CustomerIdentityStore: @unchecked Sendable {
 
+    /// Who we are. Not how we got here — that is ``Transition``.
     struct Identity: Sendable, Equatable {
         let id: String
         let isAnonymous: Bool
-        /// The id this install used to run as, when the backend has not yet
-        /// been told the two belong together.
-        var previousId: String?
+    }
+
+    /// How the identity we had relates to the identity we now have.
+    ///
+    /// Every way of changing customer — launching, signing in, signing out —
+    /// produces one of these three, and both questions that follow from a
+    /// change are answered by the case alone: what to tell the backend, and
+    /// whether what we cached still describes anybody.
+    enum Transition: Sendable, Equatable {
+        /// The same customer as before. Everything cached still applies.
+        case unchanged(Identity)
+        /// An anonymous session became this customer. The backend is told to
+        /// alias the two; the cached snapshot described the session, not the
+        /// customer, so it goes.
+        case merged(Identity, previousId: String)
+        /// Somebody else, or nobody before. Nothing carries over.
+        case replaced(Identity)
+
+        var identity: Identity {
+            switch self {
+            case let .unchanged(identity),
+                let .merged(identity, _),
+                let .replaced(identity):
+                identity
+            }
+        }
+
+        /// The id the backend is told to merge from, and the only case that
+        /// has one.
+        var previousId: String? {
+            guard case let .merged(_, previousId) = self else { return nil }
+            return previousId
+        }
+
+        /// Whether a customer cached under the old identity still describes
+        /// this one.
+        var discardsCachedCustomer: Bool {
+            guard case .unchanged = self else { return true }
+            return false
+        }
     }
 
     init(keychain: KeychainStoring, preferences: PreferencesStoring) {
@@ -30,48 +69,36 @@ final class CustomerIdentityStore: @unchecked Sendable {
         self.preferences = preferences
     }
 
-    /// Decides which customer this launch belongs to, from the id the app
-    /// configured and the one earlier launches left behind.
-    func resolve(configuredId: String?) -> Identity {
-        let storedId = storedCustomerId()
-        let storedIsAnonymous =
-            preferences.read(key: PreferencesKey.isAnonymous) == "1"
+    /// Which customer this launch belongs to, from the id the app configured
+    /// and the one earlier launches left behind.
+    func resolve(configuredId: String?) -> Transition {
+        let stored = storedIdentity()
 
-        switch (configuredId, storedId) {
-        case let (configuredId?, storedId?) where configuredId != storedId:
-            return Identity(
-                id: configuredId,
-                isAnonymous: false,
-                previousId: storedId
-            )
-        case let (configuredId?, _):
-            return Identity(id: configuredId, isAnonymous: false)
-        case let (nil, storedId?):
-            return Identity(id: storedId, isAnonymous: storedIsAnonymous)
-        case (nil, nil):
+        guard let configuredId else {
             // Bare UUID so the same value can be handed to Apple as an
             // appAccountToken later on.
-            return Identity(id: UUID().uuidString, isAnonymous: true)
+            guard let stored else {
+                return .replaced(Identity(id: UUID().uuidString, isAnonymous: true))
+            }
+            return .unchanged(stored)
         }
-    }
 
-    /// What the identity becomes on signing in as `id`. Not written down — the
-    /// caller commits it only once the backend has accepted it.
-    func identified(as id: String, from current: Identity) -> Identity {
-        Identity(
-            id: id,
-            isAnonymous: false,
-            // Only an anonymous id is ours to merge. The backend aliases
-            // whatever previous id it is handed, without checking whether it
-            // was anonymous, so sending a real one would move that customer's
-            // purchases onto this one.
-            previousId: current.isAnonymous ? current.id : nil
+        return transition(
+            to: Identity(id: configuredId, isAnonymous: false),
+            from: stored
         )
     }
 
-    /// A fresh anonymous identity, for signing out.
-    func anonymous() -> Identity {
-        Identity(id: UUID().uuidString, isAnonymous: true)
+    /// What signing in as `id` does. Not written down — the caller commits it
+    /// only once the backend has accepted it.
+    func identified(as id: String, from current: Identity) -> Transition {
+        transition(to: Identity(id: id, isAnonymous: false), from: current)
+    }
+
+    /// What signing out does. Always a new anonymous customer: reusing the
+    /// previous one would hand the next person their purchases.
+    func signedOut() -> Transition {
+        .replaced(Identity(id: UUID().uuidString, isAnonymous: true))
     }
 
     func persist(_ identity: Identity) {
@@ -93,6 +120,27 @@ final class CustomerIdentityStore: @unchecked Sendable {
     func clear() {
         try? keychain.delete(key: KeychainKey.customerId)
         preferences.delete(key: PreferencesKey.isAnonymous)
+    }
+
+    /// The one rule, in the one place every caller reaches it through.
+    private func transition(to next: Identity, from current: Identity?) -> Transition {
+        guard let current else { return .replaced(next) }
+        // `current`, not `next`: nothing is being committed, so an id the app
+        // names that happens to equal the anonymous one stays anonymous.
+        guard current.id != next.id else { return .unchanged(current) }
+        // The backend aliases whatever previous id it is handed, without
+        // checking whether it was anonymous, so sending a real one would move
+        // that customer's purchases onto this one.
+        guard current.isAnonymous else { return .replaced(next) }
+        return .merged(next, previousId: current.id)
+    }
+
+    private func storedIdentity() -> Identity? {
+        guard let id = storedCustomerId() else { return nil }
+        return Identity(
+            id: id,
+            isAnonymous: preferences.read(key: PreferencesKey.isAnonymous) == "1"
+        )
     }
 
     private func storedCustomerId() -> String? {

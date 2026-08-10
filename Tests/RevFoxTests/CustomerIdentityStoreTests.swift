@@ -14,6 +14,8 @@ import Testing
 @Suite("Customer identity store")
 struct CustomerIdentityStoreTests {
 
+    private typealias Identity = CustomerIdentityStore.Identity
+
     private func makeStore() -> (CustomerIdentityStore, InMemoryKeychain, InMemoryPreferences) {
         let keychain = InMemoryKeychain()
         let preferences = InMemoryPreferences()
@@ -28,115 +30,140 @@ struct CustomerIdentityStoreTests {
     func freshInstallIsAnonymous() {
         let (store, _, _) = makeStore()
 
-        let identity = store.resolve(configuredId: nil)
+        let transition = store.resolve(configuredId: nil)
 
-        #expect(identity.isAnonymous)
-        #expect(identity.previousId == nil)
+        #expect(transition.identity.isAnonymous)
+        #expect(transition.previousId == nil)
         // Bare UUID, so it can be handed to Apple as an appAccountToken.
-        #expect(UUID(uuidString: identity.id) != nil)
+        #expect(UUID(uuidString: transition.identity.id) != nil)
     }
 
     @Test("A first launch with a configured id starts identified")
     func freshInstallWithConfiguredId() {
         let (store, _, _) = makeStore()
 
-        let identity = store.resolve(configuredId: "alice")
+        let transition = store.resolve(configuredId: "alice")
 
-        #expect(identity.id == "alice")
-        #expect(!identity.isAnonymous)
         // Nothing was stored before, so there is nothing to merge from.
-        #expect(identity.previousId == nil)
+        #expect(transition == .replaced(Identity(id: "alice", isAnonymous: false)))
     }
 
     @Test("A later launch reuses the stored id and its anonymity")
     func storedIdentityIsReused() {
         let (store, _, _) = makeStore()
-        let first = store.resolve(configuredId: nil)
+        let first = store.resolve(configuredId: nil).identity
         store.persist(first)
 
-        let second = store.resolve(configuredId: nil)
+        let transition = store.resolve(configuredId: nil)
 
-        #expect(second.id == first.id)
-        #expect(second.isAnonymous)
-        #expect(second.previousId == nil)
+        #expect(transition == .unchanged(first))
     }
 
-    @Test("A configured id that differs from the stored one carries it forward")
-    func configuredIdDiffersFromStored() {
+    @Test("A configured id that differs from a stored anonymous one merges it")
+    func configuredIdDiffersFromStoredAnonymous() {
         let (store, _, _) = makeStore()
-        let anonymous = store.resolve(configuredId: nil)
+        let anonymous = store.resolve(configuredId: nil).identity
         store.persist(anonymous)
 
-        let identity = store.resolve(configuredId: "alice")
+        let transition = store.resolve(configuredId: "alice")
 
-        #expect(identity.id == "alice")
-        #expect(!identity.isAnonymous)
-        #expect(identity.previousId == anonymous.id)
+        #expect(
+            transition == .merged(
+                Identity(id: "alice", isAnonymous: false),
+                previousId: anonymous.id
+            )
+        )
+    }
+
+    @Test("A launch under a different real customer carries nothing forward")
+    func configuredIdDiffersFromAStoredRealCustomer() {
+        let (store, _, _) = makeStore()
+        store.persist(Identity(id: "alice", isAnonymous: false))
+
+        let transition = store.resolve(configuredId: "bob")
+
+        // Alice was a real customer, not an anonymous session. Handing her id
+        // to the backend as a merge source would give bob her purchases.
+        #expect(transition == .replaced(Identity(id: "bob", isAnonymous: false)))
     }
 
     @Test("A configured id matching the stored one has nothing to merge")
     func configuredIdMatchesStored() {
         let (store, _, _) = makeStore()
-        store.persist(
-            CustomerIdentityStore.Identity(id: "alice", isAnonymous: false)
-        )
+        let alice = Identity(id: "alice", isAnonymous: false)
+        store.persist(alice)
 
-        let identity = store.resolve(configuredId: "alice")
+        let transition = store.resolve(configuredId: "alice")
 
-        #expect(identity.id == "alice")
-        #expect(identity.previousId == nil)
+        #expect(transition == .unchanged(alice))
     }
 
     @Test("Signing in from an anonymous identity carries it forward")
     func identifiedFromAnonymousMerges() {
         let (store, _, _) = makeStore()
-        let anonymous = CustomerIdentityStore.Identity(
-            id: "anon-1",
-            isAnonymous: true
+        let anonymous = Identity(id: "anon-1", isAnonymous: true)
+
+        let transition = store.identified(as: "alice", from: anonymous)
+
+        #expect(
+            transition == .merged(
+                Identity(id: "alice", isAnonymous: false),
+                previousId: "anon-1"
+            )
         )
-
-        let next = store.identified(as: "alice", from: anonymous)
-
-        #expect(next.id == "alice")
-        #expect(!next.isAnonymous)
-        #expect(next.previousId == "anon-1")
     }
 
     @Test("Switching between two real customers carries nothing forward")
     func identifiedFromIdentifiedDoesNotMerge() {
         let (store, _, _) = makeStore()
-        let alice = CustomerIdentityStore.Identity(
-            id: "alice",
-            isAnonymous: false
-        )
+        let alice = Identity(id: "alice", isAnonymous: false)
 
-        let next = store.identified(as: "bob", from: alice)
+        let transition = store.identified(as: "bob", from: alice)
 
-        #expect(next.id == "bob")
         // The backend aliases whatever it is handed. Sending alice here would
         // give bob her purchases.
-        #expect(next.previousId == nil)
+        #expect(transition == .replaced(Identity(id: "bob", isAnonymous: false)))
+    }
+
+    @Test("Signing in as the customer already signed in changes nothing")
+    func identifiedAsTheSameCustomer() {
+        let (store, _, _) = makeStore()
+        let alice = Identity(id: "alice", isAnonymous: false)
+
+        #expect(store.identified(as: "alice", from: alice) == .unchanged(alice))
     }
 
     @Test("Signing out mints a new anonymous identity each time")
-    func anonymousMintsFreshIds() {
+    func signedOutMintsFreshIds() {
         let (store, _, _) = makeStore()
 
-        let first = store.anonymous()
-        let second = store.anonymous()
+        let first = store.signedOut()
+        let second = store.signedOut()
 
-        #expect(first.id != second.id)
-        #expect(first.isAnonymous)
-        #expect(UUID(uuidString: first.id) != nil)
+        #expect(first.identity.id != second.identity.id)
+        #expect(first.identity.isAnonymous)
+        #expect(UUID(uuidString: first.identity.id) != nil)
+    }
+
+    @Test("Only staying the same customer keeps what was cached")
+    func onlyUnchangedKeepsTheCachedCustomer() {
+        let (store, _, _) = makeStore()
+        let anonymous = Identity(id: "anon-1", isAnonymous: true)
+        let alice = Identity(id: "alice", isAnonymous: false)
+
+        #expect(!store.identified(as: "alice", from: alice).discardsCachedCustomer)
+        // A merge keeps the purchases but not the snapshot: it described the
+        // anonymous session, and only the backend knows what alice has now.
+        #expect(store.identified(as: "alice", from: anonymous).discardsCachedCustomer)
+        #expect(store.identified(as: "bob", from: alice).discardsCachedCustomer)
+        #expect(store.signedOut().discardsCachedCustomer)
     }
 
     @Test("A persisted identity survives into the next resolve")
     func persistRoundTrips() throws {
         let (store, keychain, preferences) = makeStore()
 
-        store.persist(
-            CustomerIdentityStore.Identity(id: "alice", isAnonymous: false)
-        )
+        store.persist(Identity(id: "alice", isAnonymous: false))
 
         #expect(try keychain.read(key: KeychainKey.customerId) == "alice")
         #expect(preferences.read(key: PreferencesKey.isAnonymous) == "0")
@@ -145,15 +172,13 @@ struct CustomerIdentityStoreTests {
     @Test("Clearing forgets the identity entirely")
     func clearForgetsEverything() throws {
         let (store, keychain, preferences) = makeStore()
-        store.persist(
-            CustomerIdentityStore.Identity(id: "alice", isAnonymous: false)
-        )
+        store.persist(Identity(id: "alice", isAnonymous: false))
 
         store.clear()
 
         #expect(try keychain.read(key: KeychainKey.customerId) == nil)
         #expect(preferences.read(key: PreferencesKey.isAnonymous) == nil)
         // With nothing stored, the next launch starts over as a new anonymous.
-        #expect(store.resolve(configuredId: nil).isAnonymous)
+        #expect(store.resolve(configuredId: nil).identity.isAnonymous)
     }
 }
