@@ -47,8 +47,8 @@ struct LaunchIdentityTests {
 
         /// Suspends until the launch sync has cached a customer.
         func waitForCachedCustomer() async {
-            for _ in 0..<1000 where cache.read() == nil {
-                await Task.yield()
+            for _ in 0..<2000 where cache.read() == nil {
+                try? await Task.sleep(for: .milliseconds(1))
             }
         }
     }

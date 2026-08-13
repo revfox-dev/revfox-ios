@@ -47,8 +47,8 @@ struct SetCustomerTests {
     /// Waiting on the request count is not enough — the fake records a request
     /// before the SDK has done anything with the answer.
     private func waitForCachedCustomer(_ sdk: RevFox) async {
-        for _ in 0..<1000 where sdk.currentCustomer == nil {
-            await Task.yield()
+        for _ in 0..<2000 where sdk.currentCustomer == nil {
+            try? await Task.sleep(for: .milliseconds(1))
         }
     }
 

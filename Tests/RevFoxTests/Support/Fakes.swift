@@ -168,6 +168,10 @@ final class FakeTransactionFeed: TransactionFeeding, @unchecked Sendable {
     private let lock = NSLock()
 }
 
+struct FakeStoreEnvironment: StoreEnvironmentProviding {
+    var current: RevFoxEnvironment = .production
+}
+
 // MARK: - Store products
 
 /// A product the tests can construct, which `StoreKit.Product` cannot be.
@@ -292,7 +296,9 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         set { lock.withLock { _customerAnswer = newValue } }
     }
 
-    var customerRequests: [(customerId: String, previousId: String?)] {
+    var customerRequests:
+        [(customerId: String, previousId: String?, environment: String)]
+    {
         lock.withLock { _customerRequests }
     }
 
@@ -316,11 +322,13 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     ///
     /// `initialize(_:)` fires one on a detached task, so a test that asserts on
     /// requests it triggered itself has to let that one land first, or the two
-    /// race. Bounded so a wrong expectation fails the test rather than hanging
-    /// the suite.
+    /// race. Sleeps rather than yields: `Task.yield()` does not suspend, so
+    /// under a loaded suite a spin loop can exhaust its iterations without the
+    /// other task ever being scheduled. Bounded so a wrong expectation fails
+    /// the test rather than hanging it.
     func waitForCustomerRequests(_ count: Int) async {
-        for _ in 0..<1000 where customerRequests.count < count {
-            await Task.yield()
+        for _ in 0..<2000 where customerRequests.count < count {
+            try? await Task.sleep(for: .milliseconds(1))
         }
     }
 
@@ -331,10 +339,13 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     func sendCustomerEvent(
         customerId: String,
         previousId: String?,
+        environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody {
         let answer = lock.withLock { () -> CustomerAnswer in
-            _customerRequests.append((customerId, previousId))
+            _customerRequests.append(
+                (customerId, previousId, environment.rawValue)
+            )
             return _customerAnswer
         }
 
@@ -383,7 +394,8 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     private var _purchaseAnswer: PurchaseAnswer
     private var _purchaseRequests: [(customerId: String, jws: String)] = []
     private var _customerAnswer: CustomerAnswer = .failure(.offline)
-    private var _customerRequests: [(customerId: String, previousId: String?)] = []
+    private var _customerRequests:
+        [(customerId: String, previousId: String?, environment: String)] = []
     private var _transferAnswer: TransferAnswer
     private var _transferRequests: [(customerId: String, jws: String)] = []
     private var _transferAnswerSequence: [TransferAnswer] = []
@@ -512,6 +524,7 @@ extension PurchaseStatusResponseBody {
     static func stub(
         id: String,
         productId: String = "pro_monthly",
+        environment: String? = "PRODUCTION",
         benefits: [String]? = ["pro"],
         isActive: Bool = true
     ) -> PurchaseStatusResponseBody {
@@ -519,6 +532,7 @@ extension PurchaseStatusResponseBody {
             id: id,
             store: "APP_STORE",
             productId: productId,
+            environment: environment,
             benefits: benefits,
             isActive: isActive,
             willRenew: true,
@@ -556,12 +570,14 @@ extension RevFoxPurchaseStatus {
         isActive: Bool = true,
         willRenew: Bool = true,
         inGracePeriod: Bool = false,
+        environment: RevFoxEnvironment = .production,
         expiresAt: Date? = nil
     ) -> RevFoxPurchaseStatus {
         RevFoxPurchaseStatus(
             id: id,
             productId: productId,
             store: "APP_STORE",
+            environment: environment,
             benefits: benefits,
             isActive: isActive,
             willRenew: willRenew,
