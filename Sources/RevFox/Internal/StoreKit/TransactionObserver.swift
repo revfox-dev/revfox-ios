@@ -20,6 +20,7 @@ actor TransactionObserver {
     struct Context: Sendable {
         let customerId: String
         let isAnonymous: Bool
+        let environment: RevFoxEnvironment
         let finishesTransactions: Bool
     }
 

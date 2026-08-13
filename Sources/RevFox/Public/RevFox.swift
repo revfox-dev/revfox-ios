@@ -101,6 +101,7 @@ public final class RevFox: @unchecked Sendable {
         let response = try await backendClient.sendCustomerEvent(
             customerId: identity.id,
             previousId: transition.previousId,
+            environment: storeEnvironment.current,
             attributes: ["anonymous": identity.isAnonymous ? "1" : "0"]
         )
         return response.toPublic(isAnonymous: identity.isAnonymous)
@@ -224,6 +225,7 @@ public final class RevFox: @unchecked Sendable {
             return TransactionObserver.Context(
                 customerId: identity.id,
                 isAnonymous: identity.isAnonymous,
+                environment: storeEnvironment.current,
                 finishesTransactions: configuration.transactionFinisher
                     == .automatic
             )
@@ -237,6 +239,7 @@ public final class RevFox: @unchecked Sendable {
     let identityStore: CustomerIdentityStore
     private let preferences: PreferencesStoring
     private let notificationCenter: NotificationCenter
+    private let storeEnvironment: StoreEnvironmentProviding
     private let customerCache: CustomerCaching
     let transactionLedger: TransactionLedgering
     let benefitMap: BenefitMapStoring
@@ -280,9 +283,11 @@ public final class RevFox: @unchecked Sendable {
         transactionLedger: TransactionLedgering,
         benefitMap: BenefitMapStoring,
         transactionFeed: TransactionFeeding,
-        notificationCenter: NotificationCenter = .default
+        notificationCenter: NotificationCenter = .default,
+        storeEnvironment: StoreEnvironmentProviding = BundleStoreEnvironment()
     ) {
         self.preferences = preferences
+        self.storeEnvironment = storeEnvironment
         self.notificationCenter = notificationCenter
         identityStore = CustomerIdentityStore(
             keychain: keychain,

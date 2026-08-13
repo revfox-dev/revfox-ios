@@ -26,11 +26,21 @@ struct TransactionObserverTests {
     }
 
     private func managed(_ id: String = "customer-1") -> TransactionObserver.Context {
-        .init(customerId: id, isAnonymous: false, finishesTransactions: true)
+        .init(
+            customerId: id,
+            isAnonymous: false,
+            environment: .production,
+            finishesTransactions: true
+        )
     }
 
     private func observing(_ id: String = "customer-1") -> TransactionObserver.Context {
-        .init(customerId: id, isAnonymous: false, finishesTransactions: false)
+        .init(
+            customerId: id,
+            isAnonymous: false,
+            environment: .production,
+            finishesTransactions: false
+        )
     }
 
     @Test("Unfinished transactions from an earlier run are replayed")

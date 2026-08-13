@@ -17,6 +17,10 @@ extension PurchaseStatusResponseBody {
             id: id,
             productId: productId,
             store: store,
+            // A response that omits it predates the field; an unqualified
+            // entitlement has always meant production.
+            environment: environment.flatMap(RevFoxEnvironment.init(rawValue:))
+                ?? .production,
             benefits: benefits ?? [],
             isActive: isActive,
             willRenew: willRenew,

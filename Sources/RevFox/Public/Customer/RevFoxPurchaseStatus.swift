@@ -11,6 +11,9 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
     public let id: String
     public let productId: String
     public let store: String
+    /// Which store this was bought against. A sandbox purchase never grants
+    /// anything in a production build, and the reverse is equally true.
+    public let environment: RevFoxEnvironment
     public let benefits: [String]
     public let isActive: Bool
     public let willRenew: Bool
@@ -26,6 +29,7 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         id: String,
         productId: String,
         store: String,
+        environment: RevFoxEnvironment,
         benefits: [String],
         isActive: Bool,
         willRenew: Bool,
@@ -40,6 +44,7 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         self.id = id
         self.productId = productId
         self.store = store
+        self.environment = environment
         self.benefits = benefits
         self.isActive = isActive
         self.willRenew = willRenew

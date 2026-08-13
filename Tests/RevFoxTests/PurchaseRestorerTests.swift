@@ -37,6 +37,7 @@ struct PurchaseRestorerTests {
                 TransactionObserver.Context(
                     customerId: customerId,
                     isAnonymous: false,
+                    environment: .production,
                     finishesTransactions: true
                 )
             }

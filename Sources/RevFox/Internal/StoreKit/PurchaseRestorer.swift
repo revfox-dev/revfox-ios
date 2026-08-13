@@ -136,6 +136,7 @@ actor PurchaseRestorer {
         let response = try await backendClient.sendCustomerEvent(
             customerId: context.customerId,
             previousId: nil,
+            environment: context.environment,
             attributes: nil
         )
         return response.toPublic(isAnonymous: context.isAnonymous)

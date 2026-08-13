@@ -12,6 +12,7 @@ protocol BackendClient: Sendable {
     func sendCustomerEvent(
         customerId: String,
         previousId: String?,
+        environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody
     func sendTransferEvent(customerId: String, jws: String) async throws
@@ -33,12 +34,14 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
     func sendCustomerEvent(
         customerId: String,
         previousId: String?,
+        environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody {
         return try await post(
             body: CustomerEventBody(
                 customerId: customerId,
                 previousCustomerId: previousId,
+                environment: environment.rawValue,
                 country: nil,
                 attributes: attributes
             )
@@ -167,6 +170,9 @@ private struct CustomerEventBody: EventBody {
     let eventType = "CUSTOMER"
     let customerId: String
     let previousCustomerId: String?
+    /// Scopes which entitlements come back. Omitting it returns production and
+    /// sandbox together, which no build ever wants.
+    let environment: String
     let country: String?
     let attributes: [String: String]?
 }
@@ -186,6 +192,7 @@ struct PurchaseStatusResponseBody: ResponseBody {
     let id: String
     let store: String
     let productId: String
+    let environment: String?
     let benefits: [String]?
     let isActive: Bool
     let willRenew: Bool

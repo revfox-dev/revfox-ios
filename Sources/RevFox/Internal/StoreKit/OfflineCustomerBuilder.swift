@@ -84,6 +84,7 @@ struct OfflineCustomerBuilder {
             id: String(transaction.id),
             productId: transaction.productId,
             store: appStore,
+            environment: RevFoxEnvironment(storeKit: transaction.environment),
             benefits: benefits,
             isActive: isActive,
             // Renewal intent, grace periods and billing state come from the
