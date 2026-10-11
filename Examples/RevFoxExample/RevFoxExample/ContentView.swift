@@ -181,7 +181,6 @@ struct ContentView: View {
             Launch.log.notice(
                 "storekit harness: \(storeKitStatus, privacy: .public)"
             )
-
             if Launch.value("REVFOX_RESET") != nil {
                 resetLocalState()
             }
@@ -219,6 +218,9 @@ struct ContentView: View {
             status = "Invalid base URL."
             return
         }
+
+        // Everything the SDK has to say, including every request and response.
+        RevFox.logLevel = .verbose
 
         do {
             try RevFox.shared.initialize(
