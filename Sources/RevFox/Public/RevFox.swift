@@ -8,6 +8,10 @@ import Foundation
 public final class RevFox: @unchecked Sendable {
     public static let shared = RevFox()
 
+    /// Reported to the backend as `$sdk_version`. Keep in step with the
+    /// podspec.
+    static let sdkVersion = "0.1.0"
+
     public func initialize(_ configuration: RevFoxConfiguration) throws {
         guard self.configuration == nil else {
             throw RevFoxError(
@@ -83,6 +87,10 @@ public final class RevFox: @unchecked Sendable {
         }
 
         identityStore.persist(identity)
+        attributeStore.adopt(
+            customerId: identity.id,
+            previousId: transition.previousId
+        )
 
         stateLock.withLock {
             self.identity = identity
@@ -98,13 +106,72 @@ public final class RevFox: @unchecked Sendable {
         _ transition: CustomerIdentityStore.Transition
     ) async throws -> RevFoxCustomer {
         let identity = transition.identity
+        let attributes = await pendingAttributes(for: transition)
         let response = try await backendClient.sendCustomerEvent(
             customerId: identity.id,
             previousId: transition.previousId,
             environment: storeEnvironment.current,
-            attributes: ["anonymous": identity.isAnonymous ? "1" : "0"]
+            attributes: attributes.isEmpty ? nil : attributes
         )
+        attributeStore.markSynced(attributes, customerId: identity.id)
         return response.toPublic(isAnonymous: identity.isAnonymous)
+    }
+
+    /// The attributes the backend has not yet accepted for this customer.
+    func pendingAttributes(
+        for transition: CustomerIdentityStore.Transition
+    ) async -> [String: String] {
+        let identity = transition.identity
+        var collected = await deviceAttributes.collect()
+        collected[AttributeKey.anonymous] = identity.isAnonymous ? "true" : "false"
+        return attributeStore.pending(
+            collected: collected,
+            customerId: identity.id,
+            previousId: transition.previousId
+        )
+    }
+
+    /// Sends attributes the app just set. Calls that arrive while a send is in
+    /// flight are folded into one more send once it lands, so a burst of
+    /// setters costs at most two requests.
+    func syncAttributes() {
+        guard isInitialized else { return }
+        let starts = stateLock.withLock { () -> Bool in
+            guard !isSyncingAttributes else {
+                attributeSyncQueued = true
+                return false
+            }
+            isSyncingAttributes = true
+            return true
+        }
+        guard starts else { return }
+
+        Task {
+            repeat {
+                guard let identity = self.currentIdentity() else { break }
+                let transition = CustomerIdentityStore.Transition.unchanged(identity)
+                guard await !self.pendingAttributes(for: transition).isEmpty
+                else { continue }
+                do {
+                    self.apply(
+                        try await self.requestCustomer(transition),
+                        for: identity
+                    )
+                } catch {
+                    // Still pending; the next launch or foreground sends it.
+                    log.warn(
+                        "attribute sync failed: \(String(describing: error))"
+                    )
+                }
+            } while self.stateLock.withLock { () -> Bool in
+                guard attributeSyncQueued else {
+                    isSyncingAttributes = false
+                    return false
+                }
+                attributeSyncQueued = false
+                return true
+            }
+        }
     }
 
     private func syncCustomer(_ transition: CustomerIdentityStore.Transition) {
@@ -197,6 +264,9 @@ public final class RevFox: @unchecked Sendable {
         benefitMap.clear()
         preferences.delete(key: PreferencesKey.apiKeyHash)
         identityStore.clear()
+        // Only what was sent. Values the app set — possibly before
+        // `initialize(_:)`, on a first launch — still apply.
+        attributeStore.resetSync()
 
         stateLock.withLock {
             customer = nil
@@ -240,6 +310,8 @@ public final class RevFox: @unchecked Sendable {
     private let preferences: PreferencesStoring
     private let notificationCenter: NotificationCenter
     private let storeEnvironment: StoreEnvironmentProviding
+    private let deviceAttributes: DeviceAttributesProviding
+    let attributeStore: AttributeStoring
     private let customerCache: CustomerCaching
     let transactionLedger: TransactionLedgering
     let benefitMap: BenefitMapStoring
@@ -256,6 +328,8 @@ public final class RevFox: @unchecked Sendable {
     private var identity: CustomerIdentityStore.Identity?
     private var customer: RevFoxCustomer?
     private var continuations: [UUID: Continuation] = [:]
+    private var isSyncingAttributes = false
+    private var attributeSyncQueued = false
     private let stateLock = NSLock()
 
     var cachedCustomer: RevFoxCustomer? { customerCache.read() }
@@ -284,10 +358,13 @@ public final class RevFox: @unchecked Sendable {
         benefitMap: BenefitMapStoring,
         transactionFeed: TransactionFeeding,
         notificationCenter: NotificationCenter = .default,
-        storeEnvironment: StoreEnvironmentProviding = BundleStoreEnvironment()
+        storeEnvironment: StoreEnvironmentProviding = BundleStoreEnvironment(),
+        deviceAttributes: DeviceAttributesProviding = SystemDeviceAttributes()
     ) {
         self.preferences = preferences
         self.storeEnvironment = storeEnvironment
+        self.deviceAttributes = deviceAttributes
+        attributeStore = PreferencesAttributeStore(preferences: preferences)
         self.notificationCenter = notificationCenter
         identityStore = CustomerIdentityStore(
             keychain: keychain,

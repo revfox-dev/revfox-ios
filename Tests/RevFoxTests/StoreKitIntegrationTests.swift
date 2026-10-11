@@ -296,7 +296,8 @@ struct StoreKitIntegrationTests {
                 preferences: preferences
             ),
             benefitMap: PreferencesBenefitMapStore(preferences: preferences),
-            transactionFeed: SystemTransactionFeed()
+            transactionFeed: SystemTransactionFeed(),
+            deviceAttributes: FakeDeviceAttributes()
         )
 
         try sdk.initialize(

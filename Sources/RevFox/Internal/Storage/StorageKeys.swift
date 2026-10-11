@@ -4,6 +4,7 @@ enum PreferencesKey {
     static let isAnonymous = "revfox.isAnonymous"
     static let benefitsByProduct = "revfox.benefitsByProduct"
     static let transactionLedger = "revfox.transactionLedger"
+    static let attributes = "revfox.attributes"
 }
 
 enum KeychainKey {

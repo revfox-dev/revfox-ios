@@ -29,7 +29,8 @@ struct ClearCustomerTests {
                 preferences: preferences
             ),
             benefitMap: PreferencesBenefitMapStore(preferences: preferences),
-            transactionFeed: FakeTransactionFeed()
+            transactionFeed: FakeTransactionFeed(),
+            deviceAttributes: FakeDeviceAttributes()
         )
         try sdk.initialize(
             RevFoxConfiguration(

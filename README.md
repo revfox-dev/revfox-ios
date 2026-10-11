@@ -82,6 +82,15 @@ And when they sign in, carry their purchases over:
 try await RevFox.shared.setCustomer(id: "user_123")
 ```
 
+Describe the customer on the dashboard. Device, app version, locale and storefront are
+reported automatically; anything personal is only sent when you set it:
+
+```swift
+RevFox.shared.setEmail("ada@example.com")
+RevFox.shared.setPushToken(deviceToken)
+RevFox.shared.setAttributes(["plan": "team"])
+```
+
 ## Documentation
 
 A documentation site covering configuration, observer mode, identity, restoring purchases

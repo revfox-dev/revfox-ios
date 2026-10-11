@@ -33,7 +33,8 @@ import Testing
                 ),
                 benefitMap: PreferencesBenefitMapStore(preferences: preferences),
                 transactionFeed: FakeTransactionFeed(),
-                notificationCenter: center
+                notificationCenter: center,
+                deviceAttributes: FakeDeviceAttributes()
             )
             try sdk.initialize(
                 RevFoxConfiguration(
@@ -98,7 +99,8 @@ import Testing
                 ),
                 benefitMap: PreferencesBenefitMapStore(preferences: preferences),
                 transactionFeed: FakeTransactionFeed(),
-                notificationCenter: center
+                notificationCenter: center,
+                deviceAttributes: FakeDeviceAttributes()
             )
 
             center.post(

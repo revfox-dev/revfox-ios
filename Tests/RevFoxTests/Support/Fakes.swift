@@ -302,6 +302,12 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         lock.withLock { _customerRequests }
     }
 
+    /// What each customer event carried, in arrival order. `nil` when it
+    /// carried nothing.
+    var customerAttributes: [[String: String]?] {
+        lock.withLock { _customerAttributes }
+    }
+
     var transferAnswer: TransferAnswer {
         get { lock.withLock { _transferAnswer } }
         set { lock.withLock { _transferAnswer = newValue } }
@@ -346,6 +352,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
             _customerRequests.append(
                 (customerId, previousId, environment.rawValue)
             )
+            _customerAttributes.append(attributes)
             return _customerAnswer
         }
 
@@ -396,6 +403,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     private var _customerAnswer: CustomerAnswer = .failure(.offline)
     private var _customerRequests:
         [(customerId: String, previousId: String?, environment: String)] = []
+    private var _customerAttributes: [[String: String]?] = []
     private var _transferAnswer: TransferAnswer
     private var _transferRequests: [(customerId: String, jws: String)] = []
     private var _transferAnswerSequence: [TransferAnswer] = []
@@ -638,4 +646,14 @@ struct LinkerHarness {
         )
         linker = TransactionLinker(backendClient: backend, submitter: submitter)
     }
+}
+
+// MARK: - Attributes
+
+/// Answers at once. The real collector asks StoreKit for the storefront, which
+/// a test host without an App Store account can take seconds to answer.
+struct FakeDeviceAttributes: DeviceAttributesProviding {
+    var attributes: [String: String] = [AttributeKey.platform: "ios"]
+
+    func collect() async -> [String: String] { attributes }
 }

@@ -30,7 +30,8 @@ struct StoreEnvironmentTests {
             ),
             benefitMap: PreferencesBenefitMapStore(preferences: preferences),
             transactionFeed: FakeTransactionFeed(),
-            storeEnvironment: FakeStoreEnvironment(current: environment)
+            storeEnvironment: FakeStoreEnvironment(current: environment),
+            deviceAttributes: FakeDeviceAttributes()
         )
         try sdk.initialize(
             RevFoxConfiguration(
