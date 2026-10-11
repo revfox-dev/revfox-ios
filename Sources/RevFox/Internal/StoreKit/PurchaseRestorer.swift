@@ -77,7 +77,7 @@ actor PurchaseRestorer {
             // Usually the customer dismissing the App Store prompt. They asked
             // to restore, not to sign in, so this is not a failure — there is
             // simply nothing more to find.
-            log.notice(
+            log.info(
                 "store refresh did not complete: \(String(describing: error))"
             )
             return []
@@ -97,7 +97,7 @@ actor PurchaseRestorer {
     ) -> [any StoreTransactionRepresenting] {
         transactions.filter { transaction in
             guard transaction.ownership == .familyShared else { return true }
-            log.notice(
+            log.info(
                 """
                 not restoring family-shared transaction \(transaction.id) for \
                 \(transaction.productId)

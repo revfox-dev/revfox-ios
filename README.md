@@ -49,6 +49,10 @@ Configure once, as early in launch as you can:
 ```swift
 import RevFox
 
+#if DEBUG
+RevFox.logLevel = .debug  // log every request and response; default is .info
+#endif
+
 try RevFox.shared.initialize(
     RevFoxConfiguration(
         apiKey: "your-api-key",

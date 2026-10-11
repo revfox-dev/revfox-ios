@@ -72,7 +72,7 @@ xcrun simctl launch booted com.revfox.example
 ```
 
 Customer updates are logged under the `com.revfox.example` subsystem, and SDK
-failures under `com.revfox.sdk`:
+requests, raw response bodies, and failures under `com.revfox.sdk`:
 
 ```bash
 xcrun simctl spawn booted log show --last 2m --style compact \

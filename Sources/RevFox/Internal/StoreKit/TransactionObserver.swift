@@ -59,7 +59,7 @@ actor TransactionObserver {
         let pending = await feed.unfinished()
         guard !pending.isEmpty else { return }
 
-        log.notice("replaying \(pending.count) unfinished transaction(s)")
+        log.info("replaying \(pending.count) unfinished transaction(s)")
         for result in pending {
             await handle(result, source: "unfinished")
         }

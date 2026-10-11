@@ -172,7 +172,7 @@ public final class RevFox: @unchecked Sendable {
     ) {
         let currentId = currentIdentity()?.id
         guard currentId == identity.id else {
-            log.notice(
+            log.info(
                 "discarding a customer for \(identity.id); the current customer is now \(currentId ?? "none")"
             )
             return

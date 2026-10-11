@@ -96,7 +96,16 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
             "Bearer \(configuration.apiKey)",
             forHTTPHeaderField: "Authorization"
         )
-        request.httpBody = try Self.encoder.encode(body)
+        let bodyData = try Self.encoder.encode(body)
+        request.httpBody = bodyData
+
+        log.debug(
+            """
+            request method=\(request.httpMethod ?? "—") \
+            url=\(url.absoluteString) \
+            payload=\(String(decoding: bodyData, as: UTF8.self))
+            """
+        )
 
         let (data, response) = try await session.data(for: request)
 
@@ -106,6 +115,14 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
                 message: "Invalid response"
             )
         }
+
+        log.debug(
+            """
+            response status=\(http.statusCode) \
+            url=\(url.absoluteString) \
+            body=\(String(decoding: data, as: UTF8.self))
+            """
+        )
 
         switch http.statusCode {
         case 200..<300:
