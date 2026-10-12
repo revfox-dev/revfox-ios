@@ -107,7 +107,16 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
             """
         )
 
-        let (data, response) = try await session.data(for: request)
+        // Every failure leaves here as a RevFoxError, as the public API
+        // promises. One with no HTTP status reads as retryable to the
+        // purchase paths, which is what an unreachable backend is.
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw RevFoxError.networkFailure(underlying: error)
+        }
 
         guard let http = response as? HTTPURLResponse else {
             throw RevFoxError(
@@ -126,7 +135,19 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
 
         switch http.statusCode {
         case 200..<300:
-            return try Self.decoder.decode(ResponseBody.self, from: data)
+            do {
+                return try Self.decoder.decode(ResponseBody.self, from: data)
+            } catch {
+                throw RevFoxError(
+                    code: "invalid_response",
+                    message:
+                        "The RevFox backend sent a response the SDK could not read.",
+                    userInfo: [
+                        RevFoxError.httpStatusKey: "\(http.statusCode)",
+                        "underlyingError": String(describing: error),
+                    ]
+                )
+            }
         default:
             throw mapErrorResponse(status: http.statusCode, data: data)
         }
