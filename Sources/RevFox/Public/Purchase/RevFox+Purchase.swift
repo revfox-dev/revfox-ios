@@ -80,10 +80,18 @@ extension RevFox {
         case .pending:
             // Ask to Buy, or a payment that needs the customer to act. The
             // transaction arrives later through Transaction.updates.
+            await transactionSubmitter.notePendingPurchase(
+                productId: product.id,
+                packageId: product.packageId
+            )
             return .pending
 
         case let .success(verification):
-            return try await record(verification, context: context)
+            return try await record(
+                verification,
+                context: context,
+                presentedPackageId: product.packageId
+            )
 
         @unknown default:
             throw RevFoxError(
@@ -153,7 +161,8 @@ extension RevFox {
 
     private func record(
         _ verification: VerificationResult<StoreKit.Transaction>,
-        context: TransactionObserver.Context
+        context: TransactionObserver.Context,
+        presentedPackageId: String?
     ) async throws -> RevFoxPurchaseResult {
         guard let transaction = verification.toStoreTransactionResult().verified
         else {
@@ -168,7 +177,8 @@ extension RevFox {
             transaction,
             customerId: context.customerId,
             isAnonymous: context.isAnonymous,
-            finishesTransactions: context.finishesTransactions
+            finishesTransactions: context.finishesTransactions,
+            presentedPackageId: presentedPackageId
         )
 
         switch outcome {

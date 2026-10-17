@@ -37,10 +37,13 @@ extension RevFox {
             )
         }
 
+        // Each product remembers the package it was shown in, so buying it
+        // reports that package without the app passing it along.
         return RevFoxPackage(
             id: package.packageIdentifier,
             displayName: package.packageDisplayName,
             products: try await fetchProducts(ids: package.storeIds ?? [])
+                .map { $0.shown(inPackage: package.packageIdentifier) }
         )
     }
 

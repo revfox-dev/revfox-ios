@@ -287,6 +287,11 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         set { lock.withLock { _purchaseAnswer = newValue } }
     }
 
+    /// The package each purchase request reported, in order.
+    var purchasePackageIds: [String?] {
+        lock.withLock { _purchasePackageIds }
+    }
+
     var purchaseRequests: [(customerId: String, jws: String)] {
         lock.withLock { _purchaseRequests }
     }
@@ -379,11 +384,14 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         }
     }
 
-    func sendPurchaseEvent(customerId: String, jws: String) async throws
-        -> PurchaseResponseBody
-    {
+    func sendPurchaseEvent(
+        customerId: String,
+        jws: String,
+        presentedPackageId: String?
+    ) async throws -> PurchaseResponseBody {
         let answer = lock.withLock { () -> PurchaseAnswer in
             _purchaseRequests.append((customerId, jws))
+            _purchasePackageIds.append(presentedPackageId)
             return _purchaseAnswer
         }
 
@@ -400,6 +408,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
 
     private var _purchaseAnswer: PurchaseAnswer
     private var _purchaseRequests: [(customerId: String, jws: String)] = []
+    private var _purchasePackageIds: [String?] = []
     private var _customerAnswer: CustomerAnswer = .failure(.offline)
     private var _customerRequests:
         [(customerId: String, previousId: String?, environment: String)] = []

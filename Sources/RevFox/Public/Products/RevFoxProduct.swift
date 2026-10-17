@@ -27,6 +27,11 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
     public let introductoryOffer: RevFoxOffer?
     public let promotionalOffers: [RevFoxOffer]
 
+    /// The RevFox package this product was fetched through with
+    /// ``RevFox/fetchPackage(id:)``, or `nil` for a product fetched on its own.
+    /// Buying the product reports it as the package the customer was shown.
+    public let packageId: String?
+
     init(
         id: String,
         kind: RevFoxProductKind,
@@ -40,7 +45,8 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
         subscriptionGroupId: String?,
         isFamilyShareable: Bool,
         introductoryOffer: RevFoxOffer?,
-        promotionalOffers: [RevFoxOffer]
+        promotionalOffers: [RevFoxOffer],
+        packageId: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -55,5 +61,28 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
         self.isFamilyShareable = isFamilyShareable
         self.introductoryOffer = introductoryOffer
         self.promotionalOffers = promotionalOffers
+        self.packageId = packageId
+    }
+
+    /// The same product, as shown in the package `id`, or in none for `nil`.
+    /// ``RevFox/fetchPackage(id:)`` does this for you; it is for wrappers
+    /// that hand products across a boundary and rebuild them on the way back.
+    public func shown(inPackage id: String?) -> RevFoxProduct {
+        RevFoxProduct(
+            id: self.id,
+            kind: kind,
+            title: title,
+            description: description,
+            price: price,
+            displayPrice: displayPrice,
+            currencyCode: currencyCode,
+            currencySymbol: currencySymbol,
+            subscriptionPeriod: subscriptionPeriod,
+            subscriptionGroupId: subscriptionGroupId,
+            isFamilyShareable: isFamilyShareable,
+            introductoryOffer: introductoryOffer,
+            promotionalOffers: promotionalOffers,
+            packageId: id
+        )
     }
 }

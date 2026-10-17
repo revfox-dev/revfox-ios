@@ -14,10 +14,24 @@ import Foundation
 /// customer a transaction was posted for and whether the backend confirmed it.
 protocol TransactionLedgering: Sendable {
     func entry(for transactionId: UInt64) -> TransactionLedgerEntry?
-    func markPending(transactionId: UInt64, customerId: String)
+    func markPending(
+        transactionId: UInt64,
+        customerId: String,
+        packageId: String?
+    )
     func markSynced(transactionId: UInt64)
     func forget(transactionId: UInt64)
     func clear()
+}
+
+extension TransactionLedgering {
+    func markPending(transactionId: UInt64, customerId: String) {
+        markPending(
+            transactionId: transactionId,
+            customerId: customerId,
+            packageId: nil
+        )
+    }
 }
 
 struct TransactionLedgerEntry: Codable, Sendable, Hashable {
@@ -25,6 +39,9 @@ struct TransactionLedgerEntry: Codable, Sendable, Hashable {
     /// while anonymous must not be replayed under a later identity.
     let customerId: String
     var isSynced: Bool
+    /// The package the product was bought from, so a post retried on a later
+    /// launch still reports it.
+    var packageId: String? = nil
 }
 
 final class PreferencesTransactionLedger: TransactionLedgering, @unchecked Sendable {
@@ -38,17 +55,26 @@ final class PreferencesTransactionLedger: TransactionLedgering, @unchecked Senda
         lock.withLock { entries[String(transactionId)] }
     }
 
-    func markPending(transactionId: UInt64, customerId: String) {
+    func markPending(
+        transactionId: UInt64,
+        customerId: String,
+        packageId: String?
+    ) {
         mutate { entries in
             let key = String(transactionId)
             // A transaction already confirmed for this customer stays confirmed;
             // re-posting it would be harmless but pointless.
-            if let existing = entries[key], existing.customerId == customerId {
+            if var existing = entries[key], existing.customerId == customerId {
+                if existing.packageId == nil, let packageId {
+                    existing.packageId = packageId
+                    entries[key] = existing
+                }
                 return
             }
             entries[key] = TransactionLedgerEntry(
                 customerId: customerId,
-                isSynced: false
+                isSynced: false,
+                packageId: packageId
             )
         }
     }

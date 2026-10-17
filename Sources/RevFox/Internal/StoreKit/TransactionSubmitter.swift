@@ -38,12 +38,23 @@ actor TransactionSubmitter {
         self.benefitMap = benefitMap
     }
 
+    /// Remembers the package of a purchase StoreKit left pending (Ask to Buy,
+    /// a payment the customer still has to confirm). Its transaction arrives
+    /// later through `Transaction.updates`, and is reported with the package
+    /// when it does, while the app keeps running.
+    func notePendingPurchase(productId: String, packageId: String?) {
+        pendingPackages[productId] = packageId
+    }
+
+    /// - Parameter presentedPackageId: The package the app showed the product
+    ///   in, for a purchase made through ``RevFox/purchase(_:offer:appAccountToken:)``.
     func submit(
         _ transaction: any StoreTransactionRepresenting,
         customerId: String,
         isAnonymous: Bool,
         finishesTransactions: Bool,
-        ignoringLedger: Bool = false
+        ignoringLedger: Bool = false,
+        presentedPackageId: String? = nil
     ) async -> Outcome {
         if !ignoringLedger,
             let entry = ledger.entry(for: transaction.id),
@@ -56,16 +67,25 @@ actor TransactionSubmitter {
             return .alreadyRecorded
         }
 
+        // A retry on a later launch finds the package in the ledger, and a
+        // pending purchase that went through in the one it was noted for.
+        var packageId = presentedPackageId ?? ledger.entry(for: transaction.id)?.packageId
+        if packageId == nil, transaction.id == transaction.originalId {
+            packageId = pendingPackages.removeValue(forKey: transaction.productId)
+        }
+
         ledger.markPending(
             transactionId: transaction.id,
-            customerId: customerId
+            customerId: customerId,
+            packageId: packageId
         )
 
         let response: PurchaseResponseBody
         do {
             response = try await backendClient.sendPurchaseEvent(
                 customerId: customerId,
-                jws: transaction.jws
+                jws: transaction.jws,
+                presentedPackageId: packageId
             )
         } catch let error as RevFoxError {
             return await handle(
@@ -188,4 +208,5 @@ actor TransactionSubmitter {
     private let backendClient: BackendClient
     private let ledger: TransactionLedgering
     private let benefitMap: BenefitMapStoring
+    private var pendingPackages: [String: String] = [:]
 }

@@ -17,8 +17,11 @@ protocol BackendClient: Sendable {
     ) async throws -> CustomerResponseBody
     func sendTransferEvent(customerId: String, jws: String) async throws
         -> TransferResponseBody
-    func sendPurchaseEvent(customerId: String, jws: String) async throws
-        -> PurchaseResponseBody
+    func sendPurchaseEvent(
+        customerId: String,
+        jws: String,
+        presentedPackageId: String?
+    ) async throws -> PurchaseResponseBody
     func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody
 }
 
@@ -56,14 +59,17 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
         )
     }
 
-    func sendPurchaseEvent(customerId: String, jws: String) async throws
-        -> PurchaseResponseBody
-    {
+    func sendPurchaseEvent(
+        customerId: String,
+        jws: String,
+        presentedPackageId: String?
+    ) async throws -> PurchaseResponseBody {
         return try await post(
             body: PurchaseEventBody(
                 customerId: customerId,
                 receipt: jws,
-                country: nil
+                country: nil,
+                presentedPackageId: presentedPackageId
             )
         )
     }
@@ -320,6 +326,8 @@ private struct PurchaseEventBody: EventBody {
     let store = "app_store"
     let receipt: String
     let country: String?
+    /// The package the product was shown in. Left out when there is none.
+    let presentedPackageId: String?
 }
 
 private struct PackagesEventBody: EventBody {
