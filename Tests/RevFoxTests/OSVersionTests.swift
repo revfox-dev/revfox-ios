@@ -26,3 +26,21 @@ struct OSVersionTests {
         #expect(SystemDeviceAttributes.osVersion("18.1", described: "Version 18.1 (Build )") == "18.1")
     }
 }
+
+@Suite("SDK version attribute")
+struct SDKVersionTests {
+
+    @Test("A native app reports this SDK's version")
+    func native() {
+        #expect(SystemDeviceAttributes.sdkVersion(nil) == RevFox.sdkVersion)
+    }
+
+    @Test("A wrapper reports its name and version")
+    func wrapped() {
+        #expect(
+            SystemDeviceAttributes.sdkVersion(
+                RevFoxPlatformInfo(flavor: "flutter", version: "0.2.0")
+            ) == "flutter 0.2.0"
+        )
+    }
+}

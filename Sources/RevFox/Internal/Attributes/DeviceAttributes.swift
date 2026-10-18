@@ -25,11 +25,12 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
         var attributes: [String: String] = [
             AttributeKey.deviceManufacturer: "Apple",
             AttributeKey.deviceModel: Self.deviceModel,
-            AttributeKey.sdkVersion: RevFox.sdkVersion,
             AttributeKey.locale: Locale.current.identifier,
             AttributeKey.timezone: TimeZone.current.identifier,
             AttributeKey.installSource: Self.installSource,
         ]
+
+        attributes[AttributeKey.sdkVersion] = Self.sdkVersion(PlatformInfoStore.shared.info)
 
         let info = Bundle.main.infoDictionary
         if let version = info?["CFBundleShortVersionString"] as? String {
@@ -86,6 +87,14 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
             ]
         }
     #endif
+
+    /// The SDK the app is built with: this one's version, or a wrapper's name
+    /// and version, `flutter 0.2.0`. A wrapper's release pins the version of
+    /// this SDK it ships, so its own version says which this is too.
+    static func sdkVersion(_ platform: RevFoxPlatformInfo?) -> String {
+        guard let platform else { return RevFox.sdkVersion }
+        return "\(platform.flavor) \(platform.version)"
+    }
 
     /// The OS version with its build, `26.5.2 (Build 23F84)`, the form
     /// RevenueCat's `$deviceVersion` is imported in. The build comes from
