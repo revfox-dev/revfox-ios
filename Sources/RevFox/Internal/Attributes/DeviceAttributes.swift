@@ -55,7 +55,10 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
             let device = UIDevice.current
             var attributes = [
                 AttributeKey.platform: platform(idiom: device.userInterfaceIdiom),
-                AttributeKey.osVersion: device.systemVersion,
+                AttributeKey.osVersion: osVersion(
+                    device.systemVersion,
+                    described: ProcessInfo.processInfo.operatingSystemVersionString
+                ),
             ]
             if let idfv = device.identifierForVendor?.uuidString {
                 attributes[AttributeKey.idfv] = idfv
@@ -76,11 +79,26 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
             let version = ProcessInfo.processInfo.operatingSystemVersion
             return [
                 AttributeKey.platform: "macos",
-                AttributeKey.osVersion:
+                AttributeKey.osVersion: osVersion(
                     "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)",
+                    described: ProcessInfo.processInfo.operatingSystemVersionString
+                ),
             ]
         }
     #endif
+
+    /// The OS version with its build, `26.5.2 (Build 23F84)`, the form
+    /// RevenueCat's `$deviceVersion` is imported in. The build comes from
+    /// `operatingSystemVersionString` (`Version 26.5.2 (Build 23F84)`); the
+    /// version alone is kept when it names none.
+    static func osVersion(_ version: String, described: String) -> String {
+        guard
+            let start = described.range(of: "(Build "),
+            let end = described[start.upperBound...].firstIndex(of: ")")
+        else { return version }
+        let build = described[start.upperBound..<end].trimmingCharacters(in: .whitespaces)
+        return build.isEmpty ? version : "\(version) (Build \(build))"
+    }
 
     /// The hardware identifier, such as `iPhone16,2`. The simulator reports
     /// the host's architecture instead, so ask it which device it is imitating.
