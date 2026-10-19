@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
 
   s.homepage         = 'https://github.com/RevenueFox/revfox-ios'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
-  s.author           = { 'RevenueFox' => 'tanyildiziresul@gmail.com' }
+  s.author           = { 'The RevFox Authors' => 'tanyildiziresul@gmail.com' }
   s.source           = { :git => 'https://github.com/RevenueFox/revfox-ios.git', :tag => s.version.to_s }
 
   s.ios.deployment_target = '16.0'

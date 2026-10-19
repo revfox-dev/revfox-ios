@@ -54,17 +54,13 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
         @MainActor
         private static func platformAttributes() -> [String: String] {
             let device = UIDevice.current
-            var attributes = [
+            return [
                 AttributeKey.platform: platform(idiom: device.userInterfaceIdiom),
                 AttributeKey.osVersion: osVersion(
                     device.systemVersion,
                     described: ProcessInfo.processInfo.operatingSystemVersionString
                 ),
             ]
-            if let idfv = device.identifierForVendor?.uuidString {
-                attributes[AttributeKey.idfv] = idfv
-            }
-            return attributes
         }
 
         private static func platform(idiom: UIUserInterfaceIdiom) -> String {

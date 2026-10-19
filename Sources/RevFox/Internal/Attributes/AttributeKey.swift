@@ -20,8 +20,11 @@ enum AttributeKey {
     static let locale = "$locale"
     static let timezone = "$timezone"
     static let storefront = "$storefront"
-    static let idfv = "$idfv"
     static let installSource = "$install_source"
+    static let ip = "$ip"
+    /// Sent once the app opts in with ``RevFox/collectDeviceIdentifiers()``;
+    /// the others above are always sent.
+    static let deviceDetails: Set<String> = [deviceModel, osVersion, deviceManufacturer]
     /// Apple's AdServices attribution token, once
     /// ``RevFox/enableAdServicesAttributionTokenCollection()`` is called. The
     /// backend exchanges it with Apple for the Apple Search Ads campaign.
@@ -33,6 +36,9 @@ enum AttributeKey {
     static let displayName = "$display_name"
     static let phoneNumber = "$phone_number"
     static let idfa = "$idfa"
+    /// `identifierForVendor`, once the app calls
+    /// ``RevFox/collectDeviceIdentifiers()``.
+    static let idfv = "$idfv"
     static let attStatus = "$att_status"
     static let mediaSource = "$media_source"
     static let campaign = "$campaign"
@@ -70,7 +76,7 @@ enum AttributeKey {
     /// it, so they survive sign-out. Every other app-set key — including all
     /// custom ones — belongs to the customer it was set for.
     static let deviceScoped: Set<String> = [
-        pushToken, idfa, attStatus, mediaSource, campaign, adGroup, ad, keyword,
+        pushToken, idfa, idfv, ip, attStatus, mediaSource, campaign, adGroup, ad, keyword,
         adServicesToken, creative,
         adjustId, appsflyerId, appstackId, fbAnonId, firebaseAppInstanceId, kochavaDeviceId, singularDeviceId, tenjinId, airshipChannelId, amplitudeDeviceId,
     ]

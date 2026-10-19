@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What the RevFox SDK collects on its own: purchases, to verify them and grant benefits, under a
+  customer ID it generates at random until the app supplies its own. Nothing is used for
+  tracking. Data the app hands over (its own user IDs, email, the IDFV through
+  collectDeviceIdentifiers(), the IDFA, attribution and integration IDs) is the app's to declare;
+  the README lists which category each one falls under.
+-->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>

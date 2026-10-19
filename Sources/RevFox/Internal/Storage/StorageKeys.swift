@@ -8,6 +8,9 @@ enum PreferencesKey {
     /// Set once the AdServices attribution token was collected for this
     /// install.
     static let adServicesTokenCollected = "revfox.adServicesTokenCollected"
+    /// Set once the app opted in to device identifiers with
+    /// `collectDeviceIdentifiers()`; device details are only sent after.
+    static let deviceIdentifiersCollected = "revfox.deviceIdentifiersCollected"
 }
 
 enum KeychainKey {

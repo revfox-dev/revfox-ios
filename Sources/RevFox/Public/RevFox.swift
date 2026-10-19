@@ -48,6 +48,16 @@ public final class RevFox: @unchecked Sendable {
         startObservingForeground()
     }
 
+    /// Whether setting an install's ID in an attribution tool, such as
+    /// ``setAdjustID(_:)`` or ``setAppsflyerID(_:)``, also sends the device's
+    /// IDFV, as ``collectDeviceIdentifiers()`` does. Those tools match
+    /// purchases to installs by device ID. On by default; turn it off to keep
+    /// Device ID out of your app's privacy label.
+    public var automaticDeviceIdentifierCollectionEnabled: Bool {
+        get { stateLock.withLock { automaticDeviceIdentifierCollection } }
+        set { stateLock.withLock { automaticDeviceIdentifierCollection = newValue } }
+    }
+
     public var currentCustomerId: String? {
         stateLock.withLock { identity?.id }
     }
@@ -123,6 +133,9 @@ public final class RevFox: @unchecked Sendable {
     ) async -> [String: String] {
         let identity = transition.identity
         var collected = await deviceAttributes.collect()
+        if preferences.read(key: PreferencesKey.deviceIdentifiersCollected) == nil {
+            collected = collected.filter { !AttributeKey.deviceDetails.contains($0.key) }
+        }
         collected[AttributeKey.anonymous] = identity.isAnonymous ? "true" : "false"
         return attributeStore.pending(
             collected: collected,
@@ -310,6 +323,11 @@ public final class RevFox: @unchecked Sendable {
     let preferences: PreferencesStoring
     /// Where the AdServices attribution token comes from; replaced in tests.
     var adServicesTokenSource: @Sendable () throws -> String? = systemAdServicesToken
+    /// Where the IDFA and the tracking answer come from; replaced in tests.
+    var advertisingIdentifierSource: @Sendable () -> String? = { AdvertisingIdentifier.idfa() }
+    var trackingStatusSource: @Sendable () -> RevFoxTrackingAuthorizationStatus? = {
+        AdvertisingIdentifier.trackingStatus()
+    }
     private let notificationCenter: NotificationCenter
     private let storeEnvironment: StoreEnvironmentProviding
     private let deviceAttributes: DeviceAttributesProviding
@@ -332,6 +350,7 @@ public final class RevFox: @unchecked Sendable {
     private var continuations: [UUID: Continuation] = [:]
     private var isSyncingAttributes = false
     private var attributeSyncQueued = false
+    private var automaticDeviceIdentifierCollection = true
     private let stateLock = NSLock()
 
     var cachedCustomer: RevFoxCustomer? { customerCache.read() }

@@ -5,6 +5,10 @@
 
 import Foundation
 
+#if canImport(UIKit)
+    import UIKit
+#endif
+
 /// Attributes describe a customer on the dashboard. RevFox reports the device,
 /// app and locale on its own; everything personal comes from these setters and
 /// is never collected without them.
@@ -57,6 +61,37 @@ extension RevFox {
                 token.map { String(format: "%02x", $0) }.joined()
             }
         ])
+    }
+
+    /// Sends the device's identifiers, so the customer can be matched with
+    /// attribution and ad tools that know the device by them: the IDFV
+    /// (`identifierForVendor`) as `$idfv`, the IP address the app connects
+    /// from as `$ip`, the device model, OS version and manufacturer (from then
+    /// on, at every launch), and, when your app links AdSupport and the user
+    /// allowed tracking, the IDFA as `$idfa` with the App Tracking
+    /// Transparency answer as `$att_status`. RevFox never shows the
+    /// tracking prompt itself; ask with
+    /// `ATTrackingManager.requestTrackingAuthorization` first. Off unless
+    /// called, as it adds Device ID to your app's privacy label.
+    public func collectDeviceIdentifiers() {
+        let readIDFA = advertisingIdentifierSource
+        let readStatus = trackingStatusSource
+        preferences.write(key: PreferencesKey.deviceIdentifiersCollected, value: "true")
+        Task { @MainActor [weak self] in
+            // The backend fills in the address the request comes from.
+            var values: [String: String?] = [AttributeKey.ip: "true"]
+            #if canImport(UIKit)
+                values[AttributeKey.idfv] = UIDevice.current.identifierForVendor?.uuidString
+            #endif
+            if let status = readStatus() {
+                values[AttributeKey.attStatus] = status.rawValue
+            }
+            if let idfa = readIDFA() {
+                values[AttributeKey.idfa] = idfa
+            }
+            guard let self else { return }
+            self.setAttributeValues(values.filter { $0.value != nil })
+        }
     }
 
     /// The IDFA. Only set this once App Tracking Transparency is authorized.

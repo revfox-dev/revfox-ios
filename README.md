@@ -99,6 +99,31 @@ dashboard. It needs no App Tracking Transparency consent:
 RevFox.shared.enableAdServicesAttributionTokenCollection()
 ```
 
+## Privacy
+
+The SDK ships a privacy manifest (`PrivacyInfo.xcprivacy`) for what it collects on its own: purchase
+history, not linked to the user's identity and not used for tracking, under a customer ID the SDK
+generates at random. Xcode adds it to your app's privacy report.
+
+Data you hand over is yours to declare in App Store Connect:
+
+| Call | App Store privacy category |
+|---|---|
+| `initialize` with a `customerId`, or `setCustomer(id:)`, with your own user IDs | Identifiers → User ID, and mark Purchase History as linked to the user |
+| `collectDeviceIdentifiers()` | Identifiers → Device ID (IDFV), plus the IP address and device model. If your app links AdSupport and the user allows tracking, it also sends the IDFA: declare Device ID used for tracking |
+| An attribution tool's install ID (`setAdjustID`, `setAppsflyerID`, `setFirebaseAppInstanceID`, …) | Also collects the device identifiers above, unless `automaticDeviceIdentifierCollectionEnabled` is `false` |
+| `setEmail` | Contact Info → Email Address |
+| `setDisplayName` | Contact Info → Name |
+| `setPhoneNumber` | Contact Info → Phone Number |
+| `setPushToken` | Identifiers → Device ID |
+| `setAdvertisingIdentifier` (IDFA) | Identifiers → Device ID; collected only after App Tracking Transparency consent |
+| `setMediaSource`, `setCampaign`, `setAdGroup`, `setAd`, `setKeyword`, `setCreative`, `enableAdServicesAttributionTokenCollection` | Usage Data → Advertising Data |
+| Integration IDs (`setAdjustID`, `setAppsflyerID`, `setAmplitudeUserID`, …) | Identifiers → User ID or Device ID; tracking if you use them to link your users with other companies' data for advertising |
+| `setAttributes` | whatever the custom values are |
+
+`collectDeviceIdentifiers()` also has the backend record the IP address the app connects from, and
+the SDK send the device model and OS version; without it, neither is collected.
+
 ## Documentation
 
 A documentation site covering configuration, observer mode, identity, restoring purchases
@@ -109,4 +134,6 @@ Questions and bug reports are welcome in [GitHub issues](https://github.com/Reve
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, copyright (c) 2026 The RevFox Authors, listed in [AUTHORS](AUTHORS). See [LICENSE](LICENSE).
+
+Contributions are welcome under the MIT license; see [CONTRIBUTING.md](CONTRIBUTING.md).

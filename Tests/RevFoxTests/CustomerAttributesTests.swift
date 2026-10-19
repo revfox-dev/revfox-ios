@@ -243,3 +243,147 @@ private final class Counter: @unchecked Sendable {
     private var count = 0
     private let lock = NSLock()
 }
+
+@Suite("Device identifiers")
+struct DeviceIdentifierTests {
+
+    private func makeInstall() async throws -> (RevFox, FakeBackendClient) {
+        let backend = FakeBackendClient()
+        backend.customerAnswer = .success(.stub(customerId: "alice"))
+        let preferences = InMemoryPreferences()
+        let sdk = RevFox(
+            preferences: preferences,
+            keychain: InMemoryKeychain(),
+            backendClient: backend,
+            customerCache: InMemoryCustomerCache(),
+            transactionLedger: PreferencesTransactionLedger(preferences: preferences),
+            benefitMap: PreferencesBenefitMapStore(preferences: preferences),
+            transactionFeed: FakeTransactionFeed()
+        )
+        try sdk.initialize(
+            RevFoxConfiguration(
+                apiKey: "test-key",
+                baseURL: URL(string: "https://example.invalid")!,
+                customerId: "alice"
+            )
+        )
+        await backend.waitForCustomerRequests(1)
+        return (sdk, backend)
+    }
+
+    /// Everything sent after launch, merged.
+    private func sentAfterLaunch(_ backend: FakeBackendClient) -> [String: String] {
+        backend.customerAttributes.dropFirst().reduce(into: [:]) { merged, sent in
+            merged.merge(sent ?? [:]) { _, new in new }
+        }
+    }
+
+    @Test("Setting an attribution tool's install ID also sends the IDFV")
+    func attributionIDSendsIDFV() async throws {
+        let (sdk, backend) = try await makeInstall()
+        sdk.setAdjustID("adjust-1")
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.adjustId] == "adjust-1")
+        #expect(sent[AttributeKey.idfv].flatMap(UUID.init(uuidString:)) != nil)
+    }
+
+    @Test("Device details and the IP are only sent once the app opts in")
+    func deviceDetailsAndIPAreOptIn() async throws {
+        let (sdk, backend) = try await makeInstall()
+        let launch = try #require(backend.customerAttributes.first ?? nil)
+        #expect(launch[AttributeKey.deviceModel] == nil)
+        #expect(launch[AttributeKey.osVersion] == nil)
+        #expect(launch[AttributeKey.ip] == nil)
+        #expect(launch[AttributeKey.platform] != nil)
+
+        sdk.collectDeviceIdentifiers()
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.ip] == "true")
+        #expect(sent[AttributeKey.deviceModel] != nil)
+        #expect(sent[AttributeKey.osVersion] != nil)
+    }
+
+    @Test("The IDFA and tracking answer are sent when tracking is allowed")
+    func idfaIsSentWhenAuthorized() async throws {
+        let (sdk, backend) = try await makeInstall()
+        sdk.advertisingIdentifierSource = { "6D92078A-8246-4BA4-AE5B-76104861E7DC" }
+        sdk.trackingStatusSource = { .authorized }
+        sdk.collectDeviceIdentifiers()
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.idfa] == "6D92078A-8246-4BA4-AE5B-76104861E7DC")
+        #expect(sent[AttributeKey.attStatus] == "authorized")
+    }
+
+    @Test("Without tracking permission no IDFA is sent, only the answer")
+    func idfaIsNotSentWhenDenied() async throws {
+        let (sdk, backend) = try await makeInstall()
+        sdk.advertisingIdentifierSource = { nil }
+        sdk.trackingStatusSource = { .denied }
+        sdk.collectDeviceIdentifiers()
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.idfa] == nil)
+        #expect(sent[AttributeKey.attStatus] == "denied")
+        #expect(sent[AttributeKey.idfv] != nil)
+    }
+
+    @Test("With automatic collection off, only the install ID is sent")
+    func automaticCollectionCanBeTurnedOff() async throws {
+        let (sdk, backend) = try await makeInstall()
+        sdk.automaticDeviceIdentifierCollectionEnabled = false
+        sdk.setAppsflyerID("af-1")
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.appsflyerId] == "af-1")
+        #expect(sent[AttributeKey.idfv] == nil)
+    }
+
+    @Test("A user's ID in an analytics tool does not send the IDFV")
+    func userIDsDoNotSendIDFV() async throws {
+        let (sdk, backend) = try await makeInstall()
+        sdk.setAmplitudeUserID("amp-1")
+        try await Task.sleep(for: .milliseconds(200))
+
+        let sent = sentAfterLaunch(backend)
+        #expect(sent[AttributeKey.amplitudeUserId] == "amp-1")
+        #expect(sent[AttributeKey.idfv] == nil)
+    }
+
+    @Test("The IDFV is only sent once the app opts in")
+    func idfvIsOptIn() async throws {
+        let backend = FakeBackendClient()
+        backend.customerAnswer = .success(.stub(customerId: "alice"))
+        let preferences = InMemoryPreferences()
+        let sdk = RevFox(
+            preferences: preferences,
+            keychain: InMemoryKeychain(),
+            backendClient: backend,
+            customerCache: InMemoryCustomerCache(),
+            transactionLedger: PreferencesTransactionLedger(preferences: preferences),
+            benefitMap: PreferencesBenefitMapStore(preferences: preferences),
+            transactionFeed: FakeTransactionFeed()
+        )
+        try sdk.initialize(
+            RevFoxConfiguration(
+                apiKey: "test-key",
+                baseURL: URL(string: "https://example.invalid")!,
+                customerId: "alice"
+            )
+        )
+        await backend.waitForCustomerRequests(1)
+        #expect(backend.customerAttributes.first??[AttributeKey.idfv] == nil)
+
+        sdk.collectDeviceIdentifiers()
+        await backend.waitForCustomerRequests(2)
+        let idfv = try #require(backend.customerAttributes.last??[AttributeKey.idfv])
+        #expect(UUID(uuidString: idfv) != nil)
+    }
+}
