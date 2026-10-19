@@ -18,7 +18,7 @@ Pod::Spec.new do |s|
   s.ios.deployment_target = '16.0'
   s.swift_version = '6.0'
 
-  s.frameworks = 'StoreKit', 'Security', 'CryptoKit', 'OSLog'
+  s.frameworks = 'StoreKit', 'Security', 'CryptoKit', 'OSLog', 'AdServices'
 
   s.source_files = 'Sources/RevFox/**/*.swift'
   s.resource_bundles = { 'RevFox' => ['Sources/RevFox/PrivacyInfo.xcprivacy'] }

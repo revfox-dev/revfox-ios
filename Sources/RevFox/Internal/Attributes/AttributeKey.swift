@@ -22,6 +22,10 @@ enum AttributeKey {
     static let storefront = "$storefront"
     static let idfv = "$idfv"
     static let installSource = "$install_source"
+    /// Apple's AdServices attribution token, once
+    /// ``RevFox/enableAdServicesAttributionTokenCollection()`` is called. The
+    /// backend exchanges it with Apple for the Apple Search Ads campaign.
+    static let adServicesToken = "$ad_services_token"
 
     // Handed over by the app. The SDK never collects these itself.
     static let pushToken = "$push_token"
@@ -41,5 +45,6 @@ enum AttributeKey {
     /// custom ones — belongs to the customer it was set for.
     static let deviceScoped: Set<String> = [
         pushToken, idfa, attStatus, mediaSource, campaign, adGroup, ad, keyword,
+        adServicesToken,
     ]
 }

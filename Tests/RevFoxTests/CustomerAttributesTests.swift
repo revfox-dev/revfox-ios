@@ -194,3 +194,52 @@ struct CustomerAttributesTests {
         #expect(sent[AttributeKey.email] == nil)
     }
 }
+
+@Suite("Apple Search Ads attribution")
+struct AdServicesAttributionTests {
+
+    @Test("The AdServices token is sent once per install")
+    func tokenIsSentOnce() async throws {
+        let backend = FakeBackendClient()
+        backend.customerAnswer = .success(.stub(customerId: "alice"))
+        let preferences = InMemoryPreferences()
+        let sdk = RevFox(
+            preferences: preferences,
+            keychain: InMemoryKeychain(),
+            backendClient: backend,
+            customerCache: InMemoryCustomerCache(),
+            transactionLedger: PreferencesTransactionLedger(preferences: preferences),
+            benefitMap: PreferencesBenefitMapStore(preferences: preferences),
+            transactionFeed: FakeTransactionFeed(),
+            deviceAttributes: FakeDeviceAttributes(attributes: [AttributeKey.platform: "ios"])
+        )
+        let calls = Counter()
+        sdk.adServicesTokenSource = {
+            calls.increment()
+            return "token-1"
+        }
+        try sdk.initialize(
+            RevFoxConfiguration(
+                apiKey: "test-key",
+                baseURL: URL(string: "https://example.invalid")!,
+                customerId: "alice"
+            )
+        )
+        await backend.waitForCustomerRequests(1)
+
+        sdk.enableAdServicesAttributionTokenCollection()
+        await backend.waitForCustomerRequests(2)
+        #expect(backend.customerAttributes.last == [AttributeKey.adServicesToken: "token-1"])
+
+        sdk.enableAdServicesAttributionTokenCollection()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(calls.value == 1)
+    }
+}
+
+private final class Counter: @unchecked Sendable {
+    func increment() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
+    private var count = 0
+    private let lock = NSLock()
+}

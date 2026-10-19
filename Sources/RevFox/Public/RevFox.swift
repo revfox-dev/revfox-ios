@@ -307,7 +307,9 @@ public final class RevFox: @unchecked Sendable {
     private var configuration: RevFoxConfiguration?
     let backendClient: BackendClient
     let identityStore: CustomerIdentityStore
-    private let preferences: PreferencesStoring
+    let preferences: PreferencesStoring
+    /// Where the AdServices attribution token comes from; replaced in tests.
+    var adServicesTokenSource: @Sendable () throws -> String? = systemAdServicesToken
     private let notificationCenter: NotificationCenter
     private let storeEnvironment: StoreEnvironmentProviding
     private let deviceAttributes: DeviceAttributesProviding

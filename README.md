@@ -91,6 +91,14 @@ RevFox.shared.setPushToken(deviceToken)
 RevFox.shared.setAttributes(["plan": "team"])
 ```
 
+To see which Apple Search Ads campaign, ad group and keyword brought each customer, turn on
+AdServices attribution at launch and enable Apple Search Ads under Integrations on the
+dashboard. It needs no App Tracking Transparency consent:
+
+```swift
+RevFox.shared.enableAdServicesAttributionTokenCollection()
+```
+
 ## Documentation
 
 A documentation site covering configuration, observer mode, identity, restoring purchases

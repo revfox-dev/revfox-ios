@@ -5,6 +5,9 @@ enum PreferencesKey {
     static let benefitsByProduct = "revfox.benefitsByProduct"
     static let transactionLedger = "revfox.transactionLedger"
     static let attributes = "revfox.attributes"
+    /// Set once the AdServices attribution token was collected for this
+    /// install.
+    static let adServicesTokenCollected = "revfox.adServicesTokenCollected"
 }
 
 enum KeychainKey {
