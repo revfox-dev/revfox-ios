@@ -39,12 +39,39 @@ enum AttributeKey {
     static let adGroup = "$ad_group"
     static let ad = "$ad"
     static let keyword = "$keyword"
+    static let creative = "$creative"
+
+    // Identifiers in other tools, for their integrations.
+    static let adjustId = "$adjust_id"
+    static let appsflyerId = "$appsflyer_id"
+    static let appstackId = "$appstack_id"
+    static let fbAnonId = "$fb_anon_id"
+    static let firebaseAppInstanceId = "$firebase_app_instance_id"
+    static let kochavaDeviceId = "$kochava_device_id"
+    static let singularDeviceId = "$singular_device_id"
+    static let tenjinId = "$tenjin_id"
+    static let airshipChannelId = "$airship_channel_id"
+    static let amplitudeDeviceId = "$amplitude_device_id"
+    static let amplitudeUserId = "$amplitude_user_id"
+    static let mixpanelDistinctId = "$mixpanel_distinct_id"
+    static let mparticleId = "$mparticle_id"
+    static let onesignalId = "$onesignal_id"
+    static let onesignalUserId = "$onesignal_user_id"
+    static let clevertapId = "$clevertap_id"
+    static let posthogUserId = "$posthog_user_id"
+    static let customerioId = "$customerio_id"
+    static let iterableUserId = "$iterable_user_id"
+    static let iterableCampaignId = "$iterable_campaign_id"
+    static let iterableTemplateId = "$iterable_template_id"
+    static let brazeAliasName = "$braze_alias_name"
+    static let brazeAliasLabel = "$braze_alias_label"
 
     /// App-set keys that describe this install rather than the person using
     /// it, so they survive sign-out. Every other app-set key — including all
     /// custom ones — belongs to the customer it was set for.
     static let deviceScoped: Set<String> = [
         pushToken, idfa, attStatus, mediaSource, campaign, adGroup, ad, keyword,
-        adServicesToken,
+        adServicesToken, creative,
+        adjustId, appsflyerId, appstackId, fbAnonId, firebaseAppInstanceId, kochavaDeviceId, singularDeviceId, tenjinId, airshipChannelId, amplitudeDeviceId,
     ]
 }

@@ -90,6 +90,11 @@ extension RevFox {
         setAttributeValues([AttributeKey.ad: ad])
     }
 
+    /// The attribution creative.
+    public func setCreative(_ creative: String?) {
+        setAttributeValues([AttributeKey.creative: creative])
+    }
+
     /// The attribution keyword, for example from Apple Search Ads.
     public func setKeyword(_ keyword: String?) {
         setAttributeValues([AttributeKey.keyword: keyword])
@@ -97,7 +102,7 @@ extension RevFox {
 
     /// `nil` is stored as an empty string, which is how the backend clears a
     /// value.
-    private func setAttributeValues(_ values: [String: String?]) {
+    func setAttributeValues(_ values: [String: String?]) {
         guard !values.isEmpty else { return }
         let customerId = currentCustomerId
         for (key, value) in values {
