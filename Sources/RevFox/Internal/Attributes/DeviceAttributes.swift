@@ -97,7 +97,7 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
     }
 
     /// The OS version with its build, `26.5.2 (Build 23F84)`, the form
-    /// RevenueCat's `$deviceVersion` is imported in. The build comes from
+    /// migration imports record it in. The build comes from
     /// `operatingSystemVersionString` (`Version 26.5.2 (Build 23F84)`); the
     /// version alone is kept when it names none.
     static func osVersion(_ version: String, described: String) -> String {

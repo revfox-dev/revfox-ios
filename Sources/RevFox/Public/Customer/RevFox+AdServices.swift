@@ -11,8 +11,7 @@ import Foundation
 
 extension RevFox {
 
-    /// Turns on Apple Search Ads attribution, as RevenueCat's
-    /// `enableAdServicesAttributionTokenCollection()` does.
+    /// Turns on Apple Search Ads attribution.
     ///
     /// Once per install, RevFox gets an attribution token from Apple's
     /// AdServices framework and sends it to the backend, which asks Apple which
