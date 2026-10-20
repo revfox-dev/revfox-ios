@@ -10,7 +10,7 @@ From the [revfox](https://github.com/RevenueFox/revfox) checkout:
 
 ```bash
 cd backend
-go run ./cmd/revfox -target ingest -ingest-addr :8081 -config ../conf/revfox.ini
+go run ./cmd/revfox -target api -api-addr :8081 -config ../conf/revfox.ini
 ```
 
 The first start creates and seeds `backend/data/revfox.db`. The seeded apps have

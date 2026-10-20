@@ -126,9 +126,9 @@ the SDK send the device model and OS version; without it, neither is collected.
 
 ## Documentation
 
-A documentation site covering configuration, observer mode, identity, restoring purchases
-and the backend API is on the way. Until it lands, the [backend
-repository](https://github.com/RevenueFox/revfox) is the reference for the server side.
+The full guide, covering configuration, purchases, identity, restoring, observer mode,
+attributes and errors, is at [revfox.dev/docs-ios.html](https://revfox.dev/docs-ios.html). The
+[RevFox docs](https://revfox.dev/docs.html) cover the server, webhooks and the server API.
 
 Questions and bug reports are welcome in [GitHub issues](https://github.com/RevenueFox/revfox-ios/issues).
 
