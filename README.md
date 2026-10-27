@@ -22,7 +22,7 @@ on top.
 
 - iOS 15.0+
 - Swift 6.0 / Xcode 16+
-- A running [RevFox backend](https://github.com/RevenueFox/revfox)
+- A running [RevFox backend](https://github.com/revfox-dev/revfox)
 
 ## Installation
 
@@ -32,7 +32,7 @@ Add the package in Xcode via **File → Add Package Dependencies**, or declare i
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/RevenueFox/revfox-ios.git", from: "0.1.0")
+    .package(url: "https://github.com/revfox-dev/revfox-ios.git", from: "0.1.0")
 ]
 ```
 
@@ -130,7 +130,7 @@ The full guide, covering configuration, purchases, identity, restoring, observer
 attributes and errors, is at [revfox.dev/docs-ios.html](https://revfox.dev/docs-ios.html). The
 [RevFox docs](https://revfox.dev/docs.html) cover the server, webhooks and the server API.
 
-Questions and bug reports are welcome in [GitHub issues](https://github.com/RevenueFox/revfox-ios/issues).
+Questions and bug reports are welcome in [GitHub issues](https://github.com/revfox-dev/revfox-ios/issues).
 
 ## License
 

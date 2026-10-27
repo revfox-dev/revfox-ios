@@ -6,7 +6,7 @@ any local SDK change is picked up on the next build.
 
 ## Run the backend
 
-From the [revfox](https://github.com/RevenueFox/revfox) checkout:
+From the [revfox](https://github.com/revfox-dev/revfox) checkout:
 
 ```bash
 cd backend

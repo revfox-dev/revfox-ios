@@ -10,10 +10,10 @@ Pod::Spec.new do |s|
                        to build one.
                        DESC
 
-  s.homepage         = 'https://github.com/RevenueFox/revfox-ios'
+  s.homepage         = 'https://github.com/revfox-dev/revfox-ios'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
   s.author           = { 'The RevFox Authors' => 'tanyildiziresul@gmail.com' }
-  s.source           = { :git => 'https://github.com/RevenueFox/revfox-ios.git', :tag => s.version.to_s }
+  s.source           = { :git => 'https://github.com/revfox-dev/revfox-ios.git', :tag => s.version.to_s }
 
   s.ios.deployment_target = '15.0'
   s.swift_version = '6.0'
