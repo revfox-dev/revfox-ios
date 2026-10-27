@@ -89,7 +89,7 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
         }
 
         let url: URL
-        if #available(macOS 13.0, *) {
+        if #available(iOS 16.0, macOS 13.0, *) {
             url = configuration.baseURL.appending(path: "sdk-events")
         } else {
             url = configuration.baseURL.appendingPathComponent("sdk-events")

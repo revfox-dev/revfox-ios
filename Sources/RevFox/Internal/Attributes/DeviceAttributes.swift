@@ -155,7 +155,8 @@ struct SystemDeviceAttributes: DeviceAttributesProviding {
 /// sync.
 final class StorefrontLookup: @unchecked Sendable {
 
-    init(timeout: Duration = .seconds(1)) {
+    /// - Parameter timeout: How long to wait for the store, in seconds.
+    init(timeout: TimeInterval = 1) {
         self.timeout = timeout
     }
 
@@ -170,7 +171,7 @@ final class StorefrontLookup: @unchecked Sendable {
                 once.resume(code)
             }
             Task {
-                try? await Task.sleep(for: self.timeout)
+                try? await Task.sleep(nanoseconds: UInt64(self.timeout * 1_000_000_000))
                 once.resume(nil)
             }
         }
@@ -194,7 +195,7 @@ final class StorefrontLookup: @unchecked Sendable {
         private let lock = NSLock()
     }
 
-    private let timeout: Duration
+    private let timeout: TimeInterval
     private var cached: String?
     private let lock = NSLock()
 }

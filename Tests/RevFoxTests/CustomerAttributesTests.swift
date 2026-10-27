@@ -232,7 +232,7 @@ struct AdServicesAttributionTests {
         #expect(backend.customerAttributes.last == [AttributeKey.adServicesToken: "token-1"])
 
         sdk.enableAdServicesAttributionTokenCollection()
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(nanoseconds: 100_000_000)
         #expect(calls.value == 1)
     }
 }
@@ -282,7 +282,7 @@ struct DeviceIdentifierTests {
     func attributionIDSendsIDFV() async throws {
         let (sdk, backend) = try await makeInstall()
         sdk.setAdjustID("adjust-1")
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.adjustId] == "adjust-1")
@@ -299,7 +299,7 @@ struct DeviceIdentifierTests {
         #expect(launch[AttributeKey.platform] != nil)
 
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.ip] == "true")
@@ -313,7 +313,7 @@ struct DeviceIdentifierTests {
         sdk.advertisingIdentifierSource = { "6D92078A-8246-4BA4-AE5B-76104861E7DC" }
         sdk.trackingStatusSource = { .authorized }
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.idfa] == "6D92078A-8246-4BA4-AE5B-76104861E7DC")
@@ -326,7 +326,7 @@ struct DeviceIdentifierTests {
         sdk.advertisingIdentifierSource = { nil }
         sdk.trackingStatusSource = { .denied }
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.idfa] == nil)
@@ -339,7 +339,7 @@ struct DeviceIdentifierTests {
         let (sdk, backend) = try await makeInstall()
         sdk.automaticDeviceIdentifierCollectionEnabled = false
         sdk.setAppsflyerID("af-1")
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.appsflyerId] == "af-1")
@@ -350,7 +350,7 @@ struct DeviceIdentifierTests {
     func userIDsDoNotSendIDFV() async throws {
         let (sdk, backend) = try await makeInstall()
         sdk.setAmplitudeUserID("amp-1")
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
 
         let sent = sentAfterLaunch(backend)
         #expect(sent[AttributeKey.amplitudeUserId] == "amp-1")

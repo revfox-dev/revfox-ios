@@ -82,7 +82,11 @@ struct SystemStoreTransaction: StoreTransactionRepresenting {
     }
 
     var environment: String {
-        underlying.environment.rawValue.uppercased()
+        if #available(iOS 16.0, macOS 13.0, *) {
+            return underlying.environment.rawValue.uppercased()
+        }
+        // iOS 15 only has the string form, deprecated since but with the same values.
+        return underlying.environmentStringRepresentation.uppercased()
     }
 
     var appAccountToken: UUID? { underlying.appAccountToken }

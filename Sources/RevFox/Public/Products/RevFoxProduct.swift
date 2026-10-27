@@ -64,6 +64,27 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
         self.packageId = packageId
     }
 
+    /// The same product without its introductory offer, for a customer who is
+    /// not eligible for it.
+    func withoutIntroductoryOffer() -> RevFoxProduct {
+        RevFoxProduct(
+            id: id,
+            kind: kind,
+            title: title,
+            description: description,
+            price: price,
+            displayPrice: displayPrice,
+            currencyCode: currencyCode,
+            currencySymbol: currencySymbol,
+            subscriptionPeriod: subscriptionPeriod,
+            subscriptionGroupId: subscriptionGroupId,
+            isFamilyShareable: isFamilyShareable,
+            introductoryOffer: nil,
+            promotionalOffers: promotionalOffers,
+            packageId: packageId
+        )
+    }
+
     /// The same product, as shown in the package `id`, or in none for `nil`.
     /// ``RevFox/fetchPackage(id:)`` does this for you; it is for wrappers
     /// that hand products across a boundary and rebuild them on the way back.

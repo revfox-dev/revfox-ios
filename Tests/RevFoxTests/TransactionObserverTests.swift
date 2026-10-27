@@ -188,13 +188,13 @@ final class Received: @unchecked Sendable {
 
 /// Polls a condition that a detached task is expected to satisfy.
 func waitUntil(
-    timeout: Duration = .seconds(2),
+    timeout: TimeInterval = 2,
     _ condition: @Sendable () -> Bool
 ) async throws {
-    let deadline = ContinuousClock.now + timeout
-    while ContinuousClock.now < deadline {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
         if condition() { return }
-        try await Task.sleep(for: .milliseconds(10))
+        try await Task.sleep(nanoseconds: 10_000_000)
     }
-    Issue.record("condition was not met within \(timeout)")
+    Issue.record("condition was not met within \(timeout) seconds")
 }

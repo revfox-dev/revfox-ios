@@ -49,6 +49,9 @@ extension RevFox {
 
     /// Fetches products from StoreKit. Ids the store does not know about are
     /// dropped, so the result can be shorter than `ids` — order follows `ids`.
+    ///
+    /// A subscription's `introductoryOffer` is only set when the customer is
+    /// eligible for it, as on Android, so a paywall can show it as is.
     public func fetchProducts(ids: [String]) async throws -> [RevFoxProduct] {
         try ensureInitialized()
 
@@ -65,13 +68,22 @@ extension RevFox {
             )
         }
 
-        let byId = Dictionary(
-            products.compactMap { product -> (String, RevFoxProduct)? in
-                guard let mapped = product.toPublic() else { return nil }
-                return (product.id, mapped)
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
+        var byId: [String: RevFoxProduct] = [:]
+        // Eligibility is per subscription group, so each group is asked once.
+        var eligibleByGroup: [String: Bool] = [:]
+        for product in products where byId[product.id] == nil {
+            guard var mapped = product.toPublic() else { continue }
+            if mapped.introductoryOffer != nil, let subscription = product.subscription {
+                let group = subscription.subscriptionGroupID
+                if eligibleByGroup[group] == nil {
+                    eligibleByGroup[group] = await subscription.isEligibleForIntroOffer
+                }
+                if eligibleByGroup[group] == false {
+                    mapped = mapped.withoutIntroductoryOffer()
+                }
+            }
+            byId[product.id] = mapped
+        }
 
         return ids.compactMap { byId[$0] }
     }

@@ -20,7 +20,7 @@ on top.
 
 ## Requirements
 
-- iOS 16.0+
+- iOS 15.0+
 - Swift 6.0 / Xcode 16+
 - A running [RevFox backend](https://github.com/RevenueFox/revfox)
 

@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "RevFox",
-    platforms: [.iOS(.v16), .macOS(.v12)],
+    platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
         .library(
             name: "RevFox",

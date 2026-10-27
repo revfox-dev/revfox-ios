@@ -339,7 +339,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     /// the test rather than hanging it.
     func waitForCustomerRequests(_ count: Int) async {
         for _ in 0..<2000 where customerRequests.count < count {
-            try? await Task.sleep(for: .milliseconds(1))
+            try? await Task.sleep(nanoseconds: 1_000_000)
         }
     }
 

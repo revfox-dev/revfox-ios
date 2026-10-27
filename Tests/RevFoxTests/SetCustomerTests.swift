@@ -49,7 +49,7 @@ struct SetCustomerTests {
     /// before the SDK has done anything with the answer.
     private func waitForCachedCustomer(_ sdk: RevFox) async {
         for _ in 0..<2000 where sdk.currentCustomer == nil {
-            try? await Task.sleep(for: .milliseconds(1))
+            try? await Task.sleep(nanoseconds: 1_000_000)
         }
     }
 
