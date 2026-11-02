@@ -219,7 +219,7 @@ public final class RevFox: @unchecked Sendable {
         #endif
     }
 
-    private func refreshCustomer() {
+    func refreshCustomer() {
         guard let identity = currentIdentity() else { return }
         // `.unchanged`, never `.merged`: a refresh reports who we already are.
         // Handing the backend a previous id here would alias on every launch.
