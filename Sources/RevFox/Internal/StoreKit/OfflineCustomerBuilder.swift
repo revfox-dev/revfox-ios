@@ -32,7 +32,7 @@ struct OfflineCustomerBuilder {
     ) -> RevFoxCustomer {
         var byProductId: [String: RevFoxPurchaseStatus] = [:]
         for purchase in cached?.purchases ?? [] {
-            byProductId[purchase.productId] = purchase
+            byProductId[purchase.productId] = purchase.expired(at: now)
         }
 
         var local = entitlements
@@ -89,7 +89,8 @@ struct OfflineCustomerBuilder {
             isActive: isActive,
             // Renewal intent, grace periods and billing state come from the
             // store's servers, not from the transaction in hand.
-            willRenew: previous?.willRenew ?? (transaction.expiresAt != nil && isActive),
+            willRenew: !transaction.isUpgraded
+                && (previous?.willRenew ?? (transaction.expiresAt != nil && isActive)),
             inGracePeriod: previous?.inGracePeriod ?? false,
             ownership: transaction.ownership,
             purchasedAt: transaction.purchasedAt,
@@ -102,4 +103,52 @@ struct OfflineCustomerBuilder {
 
     /// Matches the value the backend reports for App Store purchases.
     private let appStore = "APP_STORE"
+}
+
+extension RevFoxPurchaseStatus {
+    /// The status as the clock now sees it. A snapshot keeps saying "active"
+    /// after its period ends until the backend answers again; a purchase in
+    /// grace keeps access past `expiresAt`, so it is left to the backend.
+    func expired(at now: Date) -> RevFoxPurchaseStatus {
+        guard isActive, !inGracePeriod, let expiresAt, expiresAt <= now else {
+            return self
+        }
+        return RevFoxPurchaseStatus(
+            id: id,
+            productId: productId,
+            store: store,
+            environment: environment,
+            benefits: benefits,
+            isActive: false,
+            willRenew: willRenew,
+            inGracePeriod: inGracePeriod,
+            ownership: ownership,
+            purchasedAt: purchasedAt,
+            renewedAt: renewedAt,
+            expiresAt: expiresAt,
+            unsubscribedAt: unsubscribedAt,
+            billingIssueDetectedAt: billingIssueDetectedAt
+        )
+    }
+}
+
+extension RevFoxCustomer {
+    /// Drops the benefits only expired purchases granted. Benefits no purchase
+    /// lists, such as ones the backend computed, are kept.
+    func expired(at now: Date) -> RevFoxCustomer {
+        let current = purchases.map { $0.expired(at: now) }
+        guard current != purchases else { return self }
+        let stillGranted = Set(current.filter(\.isActive).flatMap(\.benefits))
+        let lapsed = Set(
+            zip(purchases, current)
+                .filter { $0.isActive && !$1.isActive }
+                .flatMap { $0.0.benefits }
+        ).subtracting(stillGranted)
+        return RevFoxCustomer(
+            id: id,
+            isAnonymous: isAnonymous,
+            benefits: benefits.filter { !lapsed.contains($0) },
+            purchases: current
+        )
+    }
 }
