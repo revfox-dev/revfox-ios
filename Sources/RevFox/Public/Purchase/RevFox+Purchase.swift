@@ -21,6 +21,8 @@ extension RevFox {
     ///   - product: A product from `fetchProducts(ids:)` or `fetchPackage(id:)`.
     ///   - offer: A promotional offer signed by your server, if you are
     ///     applying one.
+    ///   - winBackOffer: One of ``eligibleWinBackOffers(for:)``, iOS 18 and
+    ///     later. Can't be combined with `offer`.
     ///   - appAccountToken: Ties the purchase to your own account identifier.
     ///     Defaults to the current customer id when that id is one this SDK
     ///     generated, since those are UUIDs precisely so they can be used here.
@@ -30,9 +32,17 @@ extension RevFox {
     public func purchase(
         _ product: RevFoxProduct,
         offer: RevFoxPromoOffer? = nil,
+        winBackOffer: RevFoxOffer? = nil,
         appAccountToken: UUID? = nil
     ) async throws -> RevFoxPurchaseResult {
         try ensureInitialized()
+
+        if offer != nil, winBackOffer != nil {
+            throw RevFoxError(
+                code: "conflicting_offers",
+                message: "A purchase can apply a promotional offer or a win-back offer, not both."
+            )
+        }
 
         guard let context = currentContext() else {
             throw RevFoxError(
@@ -53,11 +63,14 @@ extension RevFox {
         }
 
         let storeProduct = try await storeProduct(id: product.id)
-        let options = purchaseOptions(
+        var options = purchaseOptions(
             offer: offer,
             appAccountToken: appAccountToken,
             context: context
         )
+        if let winBackOffer {
+            options.insert(try winBackOption(winBackOffer, on: storeProduct))
+        }
 
         let result: Product.PurchaseResult
         do {
@@ -274,7 +287,25 @@ extension RevFox {
         return options
     }
 
-    private func storeProduct(id: String) async throws -> Product {
+    private func winBackOption(
+        _ offer: RevFoxOffer,
+        on product: Product
+    ) throws -> Product.PurchaseOption {
+        if #available(iOS 18.0, macOS 15.0, *),
+            let storeOffer = product.subscription?.winBackOffers.first(where: {
+                $0.id == offer.id
+            })
+        {
+            return .winBackOffer(storeOffer)
+        }
+        throw RevFoxError(
+            code: "offer_not_found",
+            message: "\"\(product.id)\" has no win-back offer \"\(offer.id ?? "")\".",
+            userInfo: ["productId": product.id, "offerId": offer.id ?? ""]
+        )
+    }
+
+    func storeProduct(id: String) async throws -> Product {
         let products: [Product]
         do {
             products = try await Product.products(for: [id])

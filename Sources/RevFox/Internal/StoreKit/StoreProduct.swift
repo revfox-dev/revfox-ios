@@ -34,6 +34,8 @@ protocol StoreSubscriptionRepresenting: Sendable {
     var periodValue: Int { get }
     var introductory: (any StoreOfferRepresenting)? { get }
     var promotional: [any StoreOfferRepresenting] { get }
+    /// Empty before iOS 18, which introduced win-back offers.
+    var winBack: [any StoreOfferRepresenting] { get }
 }
 
 protocol StoreOfferRepresenting: Sendable {
@@ -57,6 +59,13 @@ extension Product.SubscriptionInfo: StoreSubscriptionRepresenting {
     var periodValue: Int { subscriptionPeriod.value }
     var introductory: (any StoreOfferRepresenting)? { introductoryOffer }
     var promotional: [any StoreOfferRepresenting] { promotionalOffers }
+
+    var winBack: [any StoreOfferRepresenting] {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            return winBackOffers
+        }
+        return []
+    }
 }
 
 extension Product.SubscriptionOffer: StoreOfferRepresenting {

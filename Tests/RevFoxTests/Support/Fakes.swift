@@ -224,21 +224,26 @@ struct FakeStoreSubscription: StoreSubscriptionRepresenting {
     var introductoryOffer: FakeStoreOffer?
     var promotionalOffers: [FakeStoreOffer] = []
 
+    var winBackOffers: [FakeStoreOffer] = []
+
     var introductory: (any StoreOfferRepresenting)? { introductoryOffer }
     var promotional: [any StoreOfferRepresenting] { promotionalOffers }
+    var winBack: [any StoreOfferRepresenting] { winBackOffers }
 
     init(
         groupId: String = "group-1",
         periodUnit: Product.SubscriptionPeriod.Unit = .month,
         periodValue: Int = 1,
         introductory: FakeStoreOffer? = nil,
-        promotional: [FakeStoreOffer] = []
+        promotional: [FakeStoreOffer] = [],
+        winBack: [FakeStoreOffer] = []
     ) {
         self.groupId = groupId
         self.periodUnit = periodUnit
         self.periodValue = periodValue
         introductoryOffer = introductory
         promotionalOffers = promotional
+        winBackOffers = winBack
     }
 }
 

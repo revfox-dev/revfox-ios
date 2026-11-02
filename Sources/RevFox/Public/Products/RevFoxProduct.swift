@@ -26,6 +26,10 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
 
     public let introductoryOffer: RevFoxOffer?
     public let promotionalOffers: [RevFoxOffer]
+    /// Every win-back offer configured for the product, eligible or not. Ask
+    /// ``RevFox/eligibleWinBackOffers(for:)`` which ones this customer can
+    /// redeem. Always empty before iOS 18.
+    public let winBackOffers: [RevFoxOffer]
 
     /// The RevFox package this product was fetched through with
     /// ``RevFox/fetchPackage(id:)``, or `nil` for a product fetched on its own.
@@ -46,6 +50,7 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
         isFamilyShareable: Bool,
         introductoryOffer: RevFoxOffer?,
         promotionalOffers: [RevFoxOffer],
+        winBackOffers: [RevFoxOffer] = [],
         packageId: String? = nil
     ) {
         self.id = id
@@ -61,6 +66,7 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
         self.isFamilyShareable = isFamilyShareable
         self.introductoryOffer = introductoryOffer
         self.promotionalOffers = promotionalOffers
+        self.winBackOffers = winBackOffers
         self.packageId = packageId
     }
 
@@ -81,6 +87,7 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
             isFamilyShareable: isFamilyShareable,
             introductoryOffer: nil,
             promotionalOffers: promotionalOffers,
+            winBackOffers: winBackOffers,
             packageId: packageId
         )
     }
@@ -103,6 +110,7 @@ public struct RevFoxProduct: Sendable, Codable, Hashable {
             isFamilyShareable: isFamilyShareable,
             introductoryOffer: introductoryOffer,
             promotionalOffers: promotionalOffers,
+            winBackOffers: winBackOffers,
             packageId: id
         )
     }
