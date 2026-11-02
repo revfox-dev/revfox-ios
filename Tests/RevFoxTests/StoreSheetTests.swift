@@ -66,4 +66,50 @@ struct StoreSheetTests {
         try await Task.sleep(nanoseconds: 50_000_000)
         #expect(backend.customerRequests.count == 1)
     }
+
+    @Test("A sheet's answer is passed back once the customer is refreshed")
+    @MainActor
+    func sheetResultIsReturned() async throws {
+        let backend = FakeBackendClient()
+        let sdk = try makeSDK(backend: backend)
+
+        let answer = try await sdk.runStoreSheet("test") { 42 }
+
+        #expect(answer == 42)
+    }
+
+    @Test("A refund is asked for the purchase's App Store transaction")
+    func refundUsesTheTransactionId() throws {
+        let sdk = try makeSDK(backend: FakeBackendClient())
+
+        #expect(try sdk.refundTransactionId(for: .stub(id: "2000000123456789")) == 2_000_000_123_456_789)
+    }
+
+    @Test("Only App Store purchases can be refunded from the app")
+    func refundNeedsAnAppStorePurchase() throws {
+        let sdk = try makeSDK(backend: FakeBackendClient())
+        let play = RevFoxPurchaseStatus(
+            id: "GPA.1234-5678-9012-34567",
+            productId: "pro_monthly:monthly",
+            store: "PLAY_STORE",
+            environment: .production,
+            benefits: ["pro"],
+            isActive: true,
+            willRenew: true,
+            inGracePeriod: false,
+            ownership: .purchased,
+            purchasedAt: Date(),
+            renewedAt: nil,
+            expiresAt: nil,
+            unsubscribedAt: nil,
+            billingIssueDetectedAt: nil
+        )
+
+        for purchase in [play, .stub(id: "promotional:pro")] {
+            let error = #expect(throws: RevFoxError.self) {
+                _ = try sdk.refundTransactionId(for: purchase)
+            }
+            #expect(error?.code == "refund_unavailable")
+        }
+    }
 }
