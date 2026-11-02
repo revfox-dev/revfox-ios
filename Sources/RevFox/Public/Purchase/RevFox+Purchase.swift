@@ -63,13 +63,12 @@ extension RevFox {
         do {
             result = try await storeProduct.purchase(options: options)
         } catch {
-            throw RevFoxError(
-                code: "purchase_failed",
+            if RevFoxError.isStoreKitCancellation(error) { return .userCancelled }
+            throw RevFoxError.storeKit(
+                error,
+                fallbackCode: "purchase_failed",
                 message: "The App Store could not complete the purchase.",
-                userInfo: [
-                    "productId": product.id,
-                    "underlyingError": String(describing: error),
-                ]
+                userInfo: ["productId": product.id]
             )
         }
 
@@ -281,13 +280,11 @@ extension RevFox {
         do {
             products = try await Product.products(for: [id])
         } catch {
-            throw RevFoxError(
-                code: "store_products_unavailable",
+            throw RevFoxError.storeKit(
+                error,
+                fallbackCode: "store_products_unavailable",
                 message: "Could not load products from the App Store.",
-                userInfo: [
-                    "productId": id,
-                    "underlyingError": String(describing: error),
-                ]
+                userInfo: ["productId": id]
             )
         }
 

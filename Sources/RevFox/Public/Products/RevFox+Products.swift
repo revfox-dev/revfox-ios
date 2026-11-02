@@ -61,10 +61,10 @@ extension RevFox {
         do {
             products = try await Product.products(for: ids)
         } catch {
-            throw RevFoxError(
-                code: "store_products_unavailable",
-                message: "Could not load products from the App Store.",
-                userInfo: ["underlyingError": String(describing: error)]
+            throw RevFoxError.storeKit(
+                error,
+                fallbackCode: "store_products_unavailable",
+                message: "Could not load products from the App Store."
             )
         }
 
