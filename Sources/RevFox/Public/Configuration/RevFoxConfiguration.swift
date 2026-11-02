@@ -13,19 +13,51 @@ public struct RevFoxConfiguration: Sendable, Codable {
     public let customerId: String?
     public let transactionFinisher: RevFoxTransactionFinisher
     public let allowInsecure: Bool
+    /// Whether iOS shows StoreKit messages, such as price-increase consent or
+    /// a billing problem, as soon as the app opens. Set `false` to hold them
+    /// and show them with ``RevFox/showStoreMessages(types:in:)`` when the
+    /// app is ready, for example after onboarding.
+    public let showStoreMessagesAutomatically: Bool
 
     public init(
         apiKey: String,
         baseURL: URL,
         customerId: String? = nil,
         transactionFinisher: RevFoxTransactionFinisher = .automatic,
-        allowInsecure: Bool = false
+        allowInsecure: Bool = false,
+        showStoreMessagesAutomatically: Bool = true
     ) {
         self.apiKey = apiKey
         self.baseURL = baseURL
         self.customerId = customerId
         self.transactionFinisher = transactionFinisher
         self.allowInsecure = allowInsecure
+        self.showStoreMessagesAutomatically = showStoreMessagesAutomatically
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case apiKey, baseURL, customerId, transactionFinisher, allowInsecure
+        case showStoreMessagesAutomatically
+    }
+
+    // A configuration encoded before showStoreMessagesAutomatically existed
+    // still decodes.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            apiKey: try container.decode(String.self, forKey: .apiKey),
+            baseURL: try container.decode(URL.self, forKey: .baseURL),
+            customerId: try container.decodeIfPresent(String.self, forKey: .customerId),
+            transactionFinisher: try container.decode(
+                RevFoxTransactionFinisher.self,
+                forKey: .transactionFinisher
+            ),
+            allowInsecure: try container.decode(Bool.self, forKey: .allowInsecure),
+            showStoreMessagesAutomatically: try container.decodeIfPresent(
+                Bool.self,
+                forKey: .showStoreMessagesAutomatically
+            ) ?? true
+        )
     }
 
     internal func validate() throws {
