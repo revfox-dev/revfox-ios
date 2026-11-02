@@ -26,6 +26,8 @@ extension StoreProductRepresenting {
             // An offer this SDK cannot describe is dropped; the product it
             // belongs to is still sellable without it.
             promotionalOffers: subscriptionInfo?.promotional
+                .compactMap { $0.toPublic() } ?? [],
+            winBackOffers: subscriptionInfo?.winBack
                 .compactMap { $0.toPublic() } ?? []
         )
     }
@@ -87,7 +89,12 @@ extension RevFoxOfferKind {
         switch type {
         case .introductory: self = .introductory
         case .promotional: self = .promotional
-        default: return nil
+        default:
+            if #available(iOS 18.0, macOS 15.0, *), type == .winBack {
+                self = .winBack
+            } else {
+                return nil
+            }
         }
     }
 }

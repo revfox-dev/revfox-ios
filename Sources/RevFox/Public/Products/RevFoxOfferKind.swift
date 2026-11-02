@@ -8,4 +8,6 @@
 public enum RevFoxOfferKind: String, Sendable, Codable {
     case introductory = "INTRODUCTORY"
     case promotional = "PROMOTIONAL"
+    /// For customers whose subscription lapsed. iOS 18 and later.
+    case winBack = "WIN_BACK"
 }
