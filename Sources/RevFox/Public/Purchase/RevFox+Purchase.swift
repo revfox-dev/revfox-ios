@@ -152,8 +152,8 @@ extension RevFox {
             throw error
 
         case .alreadyRecorded:
-            return currentCustomer
-                ?? offlineCustomer(context: context, including: transaction)
+            if let currentCustomer { return currentCustomer }
+            return await offlineCustomer(context: context, including: transaction)
         }
     }
 
@@ -199,7 +199,7 @@ extension RevFox {
             throw error
 
         case .deferred:
-            let customer = offlineCustomer(
+            let customer = await offlineCustomer(
                 context: context,
                 including: transaction
             )
@@ -210,8 +210,12 @@ extension RevFox {
             )
 
         case .alreadyRecorded:
-            let customer = currentCustomer
-                ?? offlineCustomer(context: context, including: transaction)
+            let customer: RevFoxCustomer
+            if let currentCustomer {
+                customer = currentCustomer
+            } else {
+                customer = await offlineCustomer(context: context, including: transaction)
+            }
             return .success(
                 transaction: localTransaction(transaction, context: context),
                 customer: customer
@@ -233,12 +237,10 @@ extension RevFox {
     private func offlineCustomer(
         context: TransactionObserver.Context,
         including transaction: any StoreTransactionRepresenting
-    ) -> RevFoxCustomer {
-        OfflineCustomerBuilder(benefitMap: benefitMap).build(
+    ) async -> RevFoxCustomer {
+        await localCustomer(
             customerId: context.customerId,
             isAnonymous: context.isAnonymous,
-            cached: cachedCustomer,
-            entitlements: [],
             including: transaction
         )
     }

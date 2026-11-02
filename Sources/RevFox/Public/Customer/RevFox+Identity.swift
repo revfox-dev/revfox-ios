@@ -45,7 +45,9 @@ extension RevFox {
         let transition = identityStore.identified(as: id, from: current)
 
         if case .unchanged = transition {
-            if let cached = currentCustomer { return cached }
+            // The cache, not `currentCustomer`: after a failed sync the latter
+            // is only what StoreKit showed, and the backend still has to answer.
+            if cachedCustomer != nil, let current = currentCustomer { return current }
             let customer = try await requestCustomer(transition)
             apply(customer)
             return customer

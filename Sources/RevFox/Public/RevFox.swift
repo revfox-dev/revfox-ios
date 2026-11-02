@@ -40,7 +40,7 @@ public final class RevFox: @unchecked Sendable {
         persist(transition)
 
         if let cached = customerCache.read() {
-            emitCustomer(cached)
+            emitCustomer(cached.expired(at: Date()))
         }
 
         syncCustomer(transition)
@@ -195,11 +195,61 @@ public final class RevFox: @unchecked Sendable {
                     for: transition.identity
                 )
             } catch {
-                // Offline or backend failure is not fatal — the cached snapshot
-                // stays in place and the backend catches up on a later sync.
+                // Offline or backend failure is not fatal. The device still
+                // knows what StoreKit says it owns, which is the answer until
+                // the backend catches up on a later sync.
                 log.error("customer sync failed: \(String(describing: error))")
+                await self.showLocalCustomer(for: transition.identity)
             }
         }
+    }
+
+    /// Shows what the device can prove without caching it, so the next launch
+    /// still starts from the backend's last answer.
+    private func showLocalCustomer(for identity: CustomerIdentityStore.Identity) async {
+        let local = await localCustomer(
+            customerId: identity.id,
+            isAnonymous: identity.isAnonymous
+        )
+        guard currentIdentity()?.id == identity.id, currentCustomer != local else {
+            return
+        }
+        emitCustomer(local)
+    }
+
+    /// The customer as StoreKit sees them, on top of the last snapshot.
+    ///
+    /// A product the snapshot lists but `currentEntitlements` does not is looked
+    /// up on its own: an upgraded, expired or refunded transaction is left out
+    /// of the entitlements, and only its latest transaction says so. A product
+    /// with no transaction on this Apple ID, bought elsewhere, keeps its row.
+    func localCustomer(
+        customerId: String,
+        isAnonymous: Bool,
+        including extra: (any StoreTransactionRepresenting)? = nil
+    ) async -> RevFoxCustomer {
+        let cached = cachedCustomer
+        var local = await transactionFeed.currentEntitlements().compactMap(\.verified)
+        if let extra { local.append(extra) }
+
+        let known = Set(local.map(\.productId))
+        let unexplained = Set(
+            (cached?.purchases ?? [])
+                .filter { $0.store == "APP_STORE" && !known.contains($0.productId) }
+                .map(\.productId)
+        )
+        for productId in unexplained.sorted() {
+            if let latest = await transactionFeed.latest(for: productId)?.verified {
+                local.append(latest)
+            }
+        }
+
+        return OfflineCustomerBuilder(benefitMap: benefitMap).build(
+            customerId: customerId,
+            isAnonymous: isAnonymous,
+            cached: cached,
+            entitlements: local
+        )
     }
 
     /// Re-reads the customer every time the app comes back to the foreground.

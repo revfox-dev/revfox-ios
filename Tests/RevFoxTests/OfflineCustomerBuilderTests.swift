@@ -151,4 +151,98 @@ struct OfflineCustomerBuilderTests {
 
         #expect(customer.purchases.count == 1)
     }
+
+    @Test("A cached subscription past its end is no longer active")
+    func cachedPurchaseExpiresWithTheClock() {
+        let cached = RevFoxCustomer.stub(
+            benefits: ["pro"],
+            purchases: [
+                .stub(id: "1", expiresAt: Date(timeIntervalSince1970: 500))
+            ]
+        )
+
+        let customer = builder().build(
+            customerId: "customer-1",
+            isAnonymous: false,
+            cached: cached,
+            entitlements: [],
+            now: Date(timeIntervalSince1970: 1_000)
+        )
+
+        #expect(!customer.purchases[0].isActive)
+        #expect(customer.benefits.isEmpty)
+    }
+
+    @Test("A cached subscription in grace keeps its access past the end")
+    func cachedPurchaseInGraceStaysActive() {
+        let cached = RevFoxCustomer.stub(
+            benefits: ["pro"],
+            purchases: [
+                .stub(
+                    id: "1",
+                    inGracePeriod: true,
+                    expiresAt: Date(timeIntervalSince1970: 500)
+                )
+            ]
+        )
+
+        let customer = builder().build(
+            customerId: "customer-1",
+            isAnonymous: false,
+            cached: cached,
+            entitlements: [],
+            now: Date(timeIntervalSince1970: 1_000)
+        )
+
+        #expect(customer.purchases[0].isActive)
+        #expect(customer.benefits == ["pro"])
+    }
+
+    @Test("An upgraded subscription is neither active nor renewing")
+    func upgradedTransactionIsInactive() {
+        let cached = RevFoxCustomer.stub(
+            benefits: ["pro"],
+            purchases: [.stub(id: "1", productId: "pro_monthly")]
+        )
+
+        let customer = builder(
+            knowing: ["pro_monthly": ["pro"], "premium_monthly": ["premium"]]
+        ).build(
+            customerId: "customer-1",
+            isAnonymous: false,
+            cached: cached,
+            entitlements: [
+                FakeStoreTransaction(id: 1, productId: "pro_monthly", isUpgraded: true),
+                FakeStoreTransaction(id: 2, productId: "premium_monthly"),
+            ]
+        )
+
+        let old = try? #require(customer.purchases.first { $0.productId == "pro_monthly" })
+        #expect(old?.isActive == false)
+        #expect(old?.willRenew == false)
+        #expect(customer.benefits == ["premium"])
+    }
+
+    @Test("A snapshot with nothing expired is returned as it is")
+    func unexpiredSnapshotIsUnchanged() {
+        let cached = RevFoxCustomer.stub(
+            benefits: ["pro", "granted"],
+            purchases: [.stub(id: "1", expiresAt: Date(timeIntervalSince1970: 5_000))]
+        )
+
+        #expect(cached.expired(at: Date(timeIntervalSince1970: 1_000)) == cached)
+    }
+
+    @Test("Expiring a snapshot keeps benefits no expired purchase granted")
+    func expiringKeepsOtherBenefits() {
+        let cached = RevFoxCustomer.stub(
+            benefits: ["granted", "pro"],
+            purchases: [.stub(id: "1", expiresAt: Date(timeIntervalSince1970: 500))]
+        )
+
+        let expired = cached.expired(at: Date(timeIntervalSince1970: 1_000))
+
+        #expect(!expired.purchases[0].isActive)
+        #expect(expired.benefits == ["granted"])
+    }
 }

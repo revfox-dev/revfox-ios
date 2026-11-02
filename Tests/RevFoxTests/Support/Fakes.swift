@@ -124,10 +124,12 @@ final class FakeTransactionFeed: TransactionFeeding, @unchecked Sendable {
         owned: [StoreTransactionResult] = [],
         streamed: [StoreTransactionResult] = [],
         ownedAfterSync: [StoreTransactionResult]? = nil,
-        syncError: Error? = nil
+        syncError: Error? = nil,
+        latest: [String: StoreTransactionResult] = [:]
     ) {
         self.pending = pending
         self.owned = owned
+        self.latestByProduct = latest
         self.streamed = streamed
         self.ownedAfterSync = ownedAfterSync
         self.syncError = syncError
@@ -154,6 +156,17 @@ final class FakeTransactionFeed: TransactionFeeding, @unchecked Sendable {
 
     func currentEntitlements() async -> [StoreTransactionResult] {
         lock.withLock { owned }
+    }
+
+    /// The latest transaction per product, for products `owned` leaves out.
+    var latestByProduct: [String: StoreTransactionResult]
+
+    func latest(for productId: String) async -> StoreTransactionResult? {
+        lock.withLock { latestByProduct[productId] }
+    }
+
+    func setOwned(_ results: [StoreTransactionResult]) {
+        lock.withLock { owned = results }
     }
 
     func sync() async throws {
