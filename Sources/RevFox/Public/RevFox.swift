@@ -47,6 +47,9 @@ public final class RevFox: @unchecked Sendable {
         startObservingTransactions()
         startObservingForeground()
         startObservingPurchaseIntents()
+        startObservingStoreMessages(
+            automatically: configuration.showStoreMessagesAutomatically
+        )
     }
 
     /// Whether setting an install's ID in an attribution tool, such as
@@ -399,6 +402,7 @@ public final class RevFox: @unchecked Sendable {
     let transactionFeed: TransactionFeeding
     let transactionSubmitter: TransactionSubmitter
     let purchaseIntentRelay = PurchaseIntentRelay()
+    let storeMessageQueue = StoreMessageQueue()
     /// Implicitly unwrapped so `self` becomes available before it is built —
     /// the observer's callbacks need it. Assigned at the end of `init` and
     /// never read before then.
