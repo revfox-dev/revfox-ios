@@ -321,6 +321,8 @@ public final class RevFox: @unchecked Sendable {
     let backendClient: BackendClient
     let identityStore: CustomerIdentityStore
     let preferences: PreferencesStoring
+    /// Where the app transaction comes from; replaced in tests.
+    var appTransactionSource: @Sendable () async throws -> RevFoxAppTransaction = systemAppTransaction
     /// Where the AdServices attribution token comes from; replaced in tests.
     var adServicesTokenSource: @Sendable () throws -> String? = systemAdServicesToken
     /// Where the IDFA and the tracking answer come from; replaced in tests.
