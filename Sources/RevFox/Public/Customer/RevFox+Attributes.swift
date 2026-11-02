@@ -5,10 +5,6 @@
 
 import Foundation
 
-#if canImport(UIKit)
-    import UIKit
-#endif
-
 /// Attributes describe a customer on the dashboard. RevFox reports the device,
 /// app and locale on its own; everything personal comes from these setters and
 /// is never collected without them.
@@ -76,13 +72,12 @@ extension RevFox {
     public func collectDeviceIdentifiers() {
         let readIDFA = advertisingIdentifierSource
         let readStatus = trackingStatusSource
+        let readIDFV = vendorIdentifierSource
         preferences.write(key: PreferencesKey.deviceIdentifiersCollected, value: "true")
         Task { @MainActor [weak self] in
             // The backend fills in the address the request comes from.
             var values: [String: String?] = [AttributeKey.ip: "true"]
-            #if canImport(UIKit)
-                values[AttributeKey.idfv] = UIDevice.current.identifierForVendor?.uuidString
-            #endif
+            values[AttributeKey.idfv] = readIDFV()
             if let status = readStatus() {
                 values[AttributeKey.attStatus] = status.rawValue
             }

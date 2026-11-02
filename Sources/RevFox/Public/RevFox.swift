@@ -328,6 +328,14 @@ public final class RevFox: @unchecked Sendable {
     var trackingStatusSource: @Sendable () -> RevFoxTrackingAuthorizationStatus? = {
         AdvertisingIdentifier.trackingStatus()
     }
+    /// Where the IDFV comes from; replaced in tests, which also run on macOS.
+    var vendorIdentifierSource: @MainActor @Sendable () -> String? = {
+        #if canImport(UIKit)
+            UIDevice.current.identifierForVendor?.uuidString
+        #else
+            nil
+        #endif
+    }
     private let notificationCenter: NotificationCenter
     private let storeEnvironment: StoreEnvironmentProviding
     private let deviceAttributes: DeviceAttributesProviding

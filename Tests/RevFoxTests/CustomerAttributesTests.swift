@@ -260,6 +260,7 @@ struct DeviceIdentifierTests {
             benefitMap: PreferencesBenefitMapStore(preferences: preferences),
             transactionFeed: FakeTransactionFeed()
         )
+        sdk.vendorIdentifierSource = { "0F5B5D0E-7A51-4C0B-9E0A-3C1F2B6D8E41" }
         try sdk.initialize(
             RevFoxConfiguration(
                 apiKey: "test-key",
@@ -278,13 +279,23 @@ struct DeviceIdentifierTests {
         }
     }
 
+    /// Everything sent after launch, merged, once all of `keys` have arrived.
+    private func sentAfterLaunch(
+        _ backend: FakeBackendClient,
+        including keys: [String]
+    ) async -> [String: String] {
+        for _ in 0..<2000 where !keys.allSatisfy({ sentAfterLaunch(backend)[$0] != nil }) {
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+        return sentAfterLaunch(backend)
+    }
+
     @Test("Setting an attribution tool's install ID also sends the IDFV")
     func attributionIDSendsIDFV() async throws {
         let (sdk, backend) = try await makeInstall()
         sdk.setAdjustID("adjust-1")
-        try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(backend, including: [AttributeKey.adjustId, AttributeKey.idfv])
         #expect(sent[AttributeKey.adjustId] == "adjust-1")
         #expect(sent[AttributeKey.idfv].flatMap(UUID.init(uuidString:)) != nil)
     }
@@ -299,9 +310,11 @@ struct DeviceIdentifierTests {
         #expect(launch[AttributeKey.platform] != nil)
 
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(
+            backend,
+            including: [AttributeKey.ip, AttributeKey.deviceModel, AttributeKey.osVersion]
+        )
         #expect(sent[AttributeKey.ip] == "true")
         #expect(sent[AttributeKey.deviceModel] != nil)
         #expect(sent[AttributeKey.osVersion] != nil)
@@ -313,9 +326,8 @@ struct DeviceIdentifierTests {
         sdk.advertisingIdentifierSource = { "6D92078A-8246-4BA4-AE5B-76104861E7DC" }
         sdk.trackingStatusSource = { .authorized }
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(backend, including: [AttributeKey.idfa, AttributeKey.attStatus])
         #expect(sent[AttributeKey.idfa] == "6D92078A-8246-4BA4-AE5B-76104861E7DC")
         #expect(sent[AttributeKey.attStatus] == "authorized")
     }
@@ -326,9 +338,8 @@ struct DeviceIdentifierTests {
         sdk.advertisingIdentifierSource = { nil }
         sdk.trackingStatusSource = { .denied }
         sdk.collectDeviceIdentifiers()
-        try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(backend, including: [AttributeKey.attStatus, AttributeKey.idfv])
         #expect(sent[AttributeKey.idfa] == nil)
         #expect(sent[AttributeKey.attStatus] == "denied")
         #expect(sent[AttributeKey.idfv] != nil)
@@ -341,7 +352,7 @@ struct DeviceIdentifierTests {
         sdk.setAppsflyerID("af-1")
         try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(backend, including: [AttributeKey.appsflyerId])
         #expect(sent[AttributeKey.appsflyerId] == "af-1")
         #expect(sent[AttributeKey.idfv] == nil)
     }
@@ -352,7 +363,7 @@ struct DeviceIdentifierTests {
         sdk.setAmplitudeUserID("amp-1")
         try await Task.sleep(nanoseconds: 200_000_000)
 
-        let sent = sentAfterLaunch(backend)
+        let sent = await sentAfterLaunch(backend, including: [AttributeKey.amplitudeUserId])
         #expect(sent[AttributeKey.amplitudeUserId] == "amp-1")
         #expect(sent[AttributeKey.idfv] == nil)
     }
@@ -371,6 +382,7 @@ struct DeviceIdentifierTests {
             benefitMap: PreferencesBenefitMapStore(preferences: preferences),
             transactionFeed: FakeTransactionFeed()
         )
+        sdk.vendorIdentifierSource = { "0F5B5D0E-7A51-4C0B-9E0A-3C1F2B6D8E41" }
         try sdk.initialize(
             RevFoxConfiguration(
                 apiKey: "test-key",
