@@ -23,6 +23,12 @@ protocol BackendClient: Sendable {
         presentedPackageId: String?
     ) async throws -> PurchaseResponseBody
     func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody
+    func sendPromotionalOfferEvent(
+        customerId: String,
+        productId: String,
+        offerId: String,
+        appAccountToken: UUID?
+    ) async throws -> PromotionalOfferResponseBody
 }
 
 final class SystemBackendClient: BackendClient, @unchecked Sendable {
@@ -76,6 +82,22 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
 
     func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody {
         return try await post(body: PackagesEventBody(packages: ids))
+    }
+
+    func sendPromotionalOfferEvent(
+        customerId: String,
+        productId: String,
+        offerId: String,
+        appAccountToken: UUID?
+    ) async throws -> PromotionalOfferResponseBody {
+        return try await post(
+            body: PromotionalOfferEventBody(
+                customerId: customerId,
+                productId: productId,
+                offerId: offerId,
+                appAccountToken: appAccountToken?.uuidString.lowercased()
+            )
+        )
     }
 
     private func post<RequestBody: Encodable, ResponseBody: Decodable>(
@@ -328,6 +350,30 @@ private struct PurchaseEventBody: EventBody {
     let country: String?
     /// The package the product was shown in. Left out when there is none.
     let presentedPackageId: String?
+}
+
+struct PromotionalOfferResponseBody: ResponseBody {
+    let success: Bool
+    let eventType: String
+    let promotionalOffer: SignedPromotionalOfferBody?
+}
+
+struct SignedPromotionalOfferBody: ResponseBody {
+    let offerId: String
+    let keyId: String
+    let nonce: String
+    let timestamp: Int
+    /// Base64 of the DER signature.
+    let signature: String
+}
+
+private struct PromotionalOfferEventBody: EventBody {
+    let eventType = "PROMOTIONAL_OFFER"
+    let customerId: String
+    let store = "app_store"
+    let productId: String
+    let offerId: String
+    let appAccountToken: String?
 }
 
 private struct PackagesEventBody: EventBody {

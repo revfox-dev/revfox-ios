@@ -243,6 +243,17 @@ extension RevFox {
         )
     }
 
+    /// The `appAccountToken` a purchase carries. An anonymous id is generated as
+    /// a bare UUID so it can travel to Apple here, which is what lets a purchase
+    /// be matched back to this install.
+    func purchaseAppAccountToken(
+        _ appAccountToken: UUID?,
+        context: TransactionObserver.Context
+    ) -> UUID? {
+        appAccountToken
+            ?? (context.isAnonymous ? UUID(uuidString: context.customerId) : nil)
+    }
+
     private func purchaseOptions(
         offer: RevFoxPromoOffer?,
         appAccountToken: UUID?,
@@ -250,12 +261,7 @@ extension RevFox {
     ) -> Set<Product.PurchaseOption> {
         var options: Set<Product.PurchaseOption> = []
 
-        // An anonymous id is generated as a bare UUID so it can travel to Apple
-        // here, which is what lets a purchase be matched back to this install.
-        let token =
-            appAccountToken
-            ?? (context.isAnonymous ? UUID(uuidString: context.customerId) : nil)
-        if let token {
+        if let token = purchaseAppAccountToken(appAccountToken, context: context) {
             options.insert(.appAccountToken(token))
         }
 

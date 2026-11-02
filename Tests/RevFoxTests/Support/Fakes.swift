@@ -406,6 +406,36 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
         return packagesAnswer
     }
 
+    /// What signing a promotional offer answers; `nil` behaves as offline.
+    var promotionalOfferAnswer: PromotionalOfferResponseBody? {
+        get { lock.withLock { _promotionalOfferAnswer } }
+        set { lock.withLock { _promotionalOfferAnswer = newValue } }
+    }
+
+    var promotionalOfferRequests:
+        [(customerId: String, productId: String, offerId: String, appAccountToken: UUID?)]
+    {
+        lock.withLock { _promotionalOfferRequests }
+    }
+
+    func sendPromotionalOfferEvent(
+        customerId: String,
+        productId: String,
+        offerId: String,
+        appAccountToken: UUID?
+    ) async throws -> PromotionalOfferResponseBody {
+        let answer = lock.withLock { () -> PromotionalOfferResponseBody? in
+            _promotionalOfferRequests.append((customerId, productId, offerId, appAccountToken))
+            return _promotionalOfferAnswer
+        }
+        guard let answer else { throw RevFoxError.offline }
+        return answer
+    }
+
+    private var _promotionalOfferAnswer: PromotionalOfferResponseBody?
+    private var _promotionalOfferRequests:
+        [(customerId: String, productId: String, offerId: String, appAccountToken: UUID?)] = []
+
     private var _purchaseAnswer: PurchaseAnswer
     private var _purchaseRequests: [(customerId: String, jws: String)] = []
     private var _purchasePackageIds: [String?] = []
