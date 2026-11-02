@@ -46,6 +46,7 @@ public final class RevFox: @unchecked Sendable {
         syncCustomer(transition)
         startObservingTransactions()
         startObservingForeground()
+        startObservingPurchaseIntents()
     }
 
     /// Whether setting an install's ID in an attribution tool, such as
@@ -345,6 +346,7 @@ public final class RevFox: @unchecked Sendable {
     let benefitMap: BenefitMapStoring
     let transactionFeed: TransactionFeeding
     let transactionSubmitter: TransactionSubmitter
+    let purchaseIntentRelay = PurchaseIntentRelay()
     /// Implicitly unwrapped so `self` becomes available before it is built —
     /// the observer's callbacks need it. Assigned at the end of `init` and
     /// never read before then.
