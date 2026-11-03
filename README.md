@@ -13,6 +13,7 @@ on top.
 ## Highlights
 
 - **StoreKit 2 only** — async/await throughout, signed transactions, no legacy receipt parsing.
+- **Every App Store offer and sheet** — intro eligibility, promotional offers signed by your RevFox server, win-back offers, offer codes, subscription management, refund requests, purchases started from the App Store, and StoreKit messages on your schedule.
 - **Managed or observer mode** — let RevFox drive the purchase, or keep your own StoreKit code and hand it the result.
 - **Works offline** — entitlements come from the cached snapshot and StoreKit's current entitlements, expire on time, and are there on a first launch too; unreported purchases are retried from Apple's own unfinished-transaction list.
 - **Anonymous customers** — someone can buy before they ever sign up, and their purchases follow them into the account they create.
