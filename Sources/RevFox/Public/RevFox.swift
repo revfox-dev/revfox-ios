@@ -106,6 +106,17 @@ public final class RevFox: @unchecked Sendable {
             previousId: transition.previousId
         )
 
+        // Remembered until it succeeds, so purchases an anonymous session made
+        // cannot be stranded by a sign-in that happened offline.
+        switch transition {
+        case let .merged(_, previousId):
+            preferences.write(key: PreferencesKey.carryOverFrom, value: previousId)
+        case .replaced:
+            preferences.delete(key: PreferencesKey.carryOverFrom)
+        case .unchanged:
+            break
+        }
+
         stateLock.withLock {
             self.identity = identity
             if transition.discardsCachedCustomer {
@@ -123,7 +134,6 @@ public final class RevFox: @unchecked Sendable {
         let attributes = await pendingAttributes(for: transition)
         let response = try await backendClient.sendCustomerEvent(
             customerId: identity.id,
-            previousId: transition.previousId,
             environment: storeEnvironment.current,
             attributes: attributes.isEmpty ? nil : attributes
         )
@@ -204,7 +214,44 @@ public final class RevFox: @unchecked Sendable {
                 // the backend catches up on a later sync.
                 log.error("customer sync failed: \(String(describing: error))")
                 await self.showLocalCustomer(for: transition.identity)
+                return
             }
+            await self.carryOverPurchases(for: transition.identity)
+        }
+    }
+
+    /// Moves what an anonymous session bought onto the customer it became, and
+    /// returns the customer read back afterwards — or `nil` when nothing moved.
+    @discardableResult
+    func carryOverPurchases(
+        for identity: CustomerIdentityStore.Identity
+    ) async -> RevFoxCustomer? {
+        guard let previousId = preferences.read(key: PreferencesKey.carryOverFrom),
+            let context = currentContext(),
+            context.customerId == identity.id
+        else { return nil }
+
+        let result = await purchaseRestorer.carryOver(
+            from: previousId,
+            context: context
+        )
+        if result.isComplete,
+            currentIdentity()?.id == identity.id,
+            preferences.read(key: PreferencesKey.carryOverFrom) == previousId
+        {
+            preferences.delete(key: PreferencesKey.carryOverFrom)
+        }
+        guard result.linked > 0 else { return nil }
+
+        do {
+            let customer = try await requestCustomer(.unchanged(identity))
+            apply(customer, for: identity)
+            return customer
+        } catch {
+            log.error(
+                "could not read the customer back after carrying purchases over: \(String(describing: error))"
+            )
+            return nil
         }
     }
 
@@ -276,7 +323,6 @@ public final class RevFox: @unchecked Sendable {
     func refreshCustomer() {
         guard let identity = currentIdentity() else { return }
         // `.unchanged`, never `.merged`: a refresh reports who we already are.
-        // Handing the backend a previous id here would alias on every launch.
         syncCustomer(.unchanged(identity))
     }
 
@@ -330,6 +376,7 @@ public final class RevFox: @unchecked Sendable {
         transactionLedger.clear()
         benefitMap.clear()
         preferences.delete(key: PreferencesKey.apiKeyHash)
+        preferences.delete(key: PreferencesKey.carryOverFrom)
         identityStore.clear()
         // Only what was sent. Values the app set — possibly before
         // `initialize(_:)`, on a first launch — still apply.
@@ -486,6 +533,7 @@ public final class RevFox: @unchecked Sendable {
                 submitter: submitter
             ),
             backendClient: backendClient,
+            ledger: transactionLedger,
             context: { [weak self] in self?.currentContext() }
         )
     }

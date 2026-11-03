@@ -11,7 +11,6 @@ protocol BackendClient: Sendable {
     func initialize(_ configuration: RevFoxConfiguration)
     func sendCustomerEvent(
         customerId: String,
-        previousId: String?,
         environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody
@@ -42,14 +41,12 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
 
     func sendCustomerEvent(
         customerId: String,
-        previousId: String?,
         environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody {
         return try await post(
             body: CustomerEventBody(
                 customerId: customerId,
-                previousCustomerId: previousId,
                 environment: environment.rawValue,
                 country: nil,
                 attributes: attributes
@@ -235,7 +232,6 @@ protocol ResponseBody: Decodable {}
 private struct CustomerEventBody: EventBody {
     let eventType = "CUSTOMER"
     let customerId: String
-    let previousCustomerId: String?
     /// Scopes which entitlements come back. Omitting it returns production and
     /// sandbox together, which no build ever wants.
     let environment: String

@@ -63,8 +63,8 @@ import Testing
             #expect(sdk.currentCustomerId == "alice")
         }
 
-        @Test("A refresh never asks the backend to merge again")
-        func refreshDoesNotRepeatTheMerge() async throws {
+        @Test("A refresh after signing in reports the signed-in customer")
+        func refreshAfterSignInReportsTheNewCustomer() async throws {
             let center = NotificationCenter()
             let backend = FakeBackendClient()
             let sdk = try makeSDK(backend: backend, center: center)
@@ -78,10 +78,7 @@ import Testing
             )
             await backend.waitForCustomerRequests(3)
 
-            // The merge happens once. Sending the anonymous id again on every
-            // foreground would re-alias it for the life of the install.
             #expect(backend.customerRequests.last?.customerId == "alice")
-            #expect(backend.customerRequests.last?.previousId == nil)
         }
 
         @Test("A foreground before initialize asks nothing")

@@ -8,10 +8,8 @@ import Testing
 
 @testable import RevFox
 
-/// Identity decides which customer every purchase is reported against, and the
-/// merge that carries an anonymous customer's purchases into their new account
-/// happens exactly once — so a dropped or misdirected one is not recoverable by
-/// retrying later under a different id.
+/// Identity decides which customer every purchase is reported against, so a
+/// sign-in that lands on the wrong id reports everything after it wrongly.
 @Suite("Set customer")
 struct SetCustomerTests {
 
@@ -53,11 +51,10 @@ struct SetCustomerTests {
         }
     }
 
-    @Test("Signing in from anonymous tells the backend where to merge from")
-    func anonymousSignInSendsPreviousId() async throws {
+    @Test("Signing in from anonymous becomes the named customer")
+    func anonymousSignIn() async throws {
         let backend = FakeBackendClient()
         let sdk = try makeSDK(backend: backend)
-        let anonymousId = try #require(sdk.currentCustomerId)
         await backend.waitForCustomerRequests(1)
         backend.customerAnswer = .success(
             .stub(customerId: "alice", benefits: ["pro"])
@@ -67,26 +64,7 @@ struct SetCustomerTests {
 
         #expect(customer.id == "alice")
         #expect(sdk.currentCustomerId == "alice")
-        #expect(
-            backend.customerRequests.contains {
-                $0.customerId == "alice" && $0.previousId == anonymousId
-            }
-        )
-    }
-
-    @Test("Switching between two real customers merges nothing")
-    func switchDoesNotSendPreviousId() async throws {
-        let backend = FakeBackendClient()
-        let sdk = try makeSDK(backend: backend, customerId: "alice")
-        await backend.waitForCustomerRequests(1)
-        backend.customerAnswer = .success(.stub(customerId: "bob"))
-
-        _ = try await sdk.setCustomer(id: "bob")
-
-        // Aliasing alice onto bob would hand bob her purchases.
-        #expect(
-            backend.customerRequests.allSatisfy { $0.previousId == nil }
-        )
+        #expect(backend.customerRequests.last?.customerId == "alice")
     }
 
     @Test("Signing in as the customer already signed in sends nothing")
@@ -118,7 +96,6 @@ struct SetCustomerTests {
         let customer = try await sdk.setCustomer(id: "alice")
 
         #expect(customer.benefits == ["pro"])
-        #expect(backend.customerRequests.last?.previousId == nil)
     }
 
     @Test("A backend that refuses leaves the identity untouched")
@@ -134,28 +111,6 @@ struct SetCustomerTests {
         }
 
         #expect(sdk.currentCustomerId == anonymousId)
-    }
-
-    @Test("A retry after a failure still carries the merge")
-    func retryAfterFailureStillMerges() async throws {
-        let backend = FakeBackendClient()
-        let sdk = try makeSDK(backend: backend)
-        let anonymousId = try #require(sdk.currentCustomerId)
-        await backend.waitForCustomerRequests(1)
-        backend.customerAnswer = .failure(.offline)
-        _ = try? await sdk.setCustomer(id: "alice")
-
-        // Staying anonymous is what makes this work: the previous id is still
-        // the current one, so the second attempt merges what the first could
-        // not.
-        backend.customerAnswer = .success(.stub(customerId: "alice"))
-        _ = try await sdk.setCustomer(id: "alice")
-
-        #expect(
-            backend.customerRequests.filter {
-                $0.customerId == "alice" && $0.previousId == anonymousId
-            }.count == 2
-        )
     }
 
     @Test("An empty id is refused before anything is sent")

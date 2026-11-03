@@ -85,9 +85,8 @@ struct LaunchIdentityTests {
         // The app signed the customer in between launches, so the purchases
         // made anonymously have to follow them.
         #expect(
-            install.backend.customerRequests.contains {
-                $0.customerId == "alice" && $0.previousId == anonymousId
-            }
+            install.preferences.read(key: PreferencesKey.carryOverFrom)
+                == anonymousId
         )
     }
 

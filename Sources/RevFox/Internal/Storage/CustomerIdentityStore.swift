@@ -33,8 +33,8 @@ final class CustomerIdentityStore: @unchecked Sendable {
     enum Transition: Sendable, Equatable {
         /// The same customer as before. Everything cached still applies.
         case unchanged(Identity)
-        /// An anonymous session became this customer. The backend is told to
-        /// alias the two; the cached snapshot described the session, not the
+        /// An anonymous session became this customer. What the session bought
+        /// is carried over; the cached snapshot described the session, not the
         /// customer, so it goes.
         case merged(Identity, previousId: String)
         /// Somebody else, or nobody before. Nothing carries over.
@@ -49,8 +49,8 @@ final class CustomerIdentityStore: @unchecked Sendable {
             }
         }
 
-        /// The id the backend is told to merge from, and the only case that
-        /// has one.
+        /// The id purchases and attributes are carried over from, and the only
+        /// case that has one.
         var previousId: String? {
             guard case let .merged(_, previousId) = self else { return nil }
             return previousId
@@ -128,9 +128,8 @@ final class CustomerIdentityStore: @unchecked Sendable {
         // `current`, not `next`: nothing is being committed, so an id the app
         // names that happens to equal the anonymous one stays anonymous.
         guard current.id != next.id else { return .unchanged(current) }
-        // The backend aliases whatever previous id it is handed, without
-        // checking whether it was anonymous, so sending a real one would move
-        // that customer's purchases onto this one.
+        // Carrying over from a real customer would move their purchases onto
+        // this one.
         guard current.isAnonymous else { return .replaced(next) }
         return .merged(next, previousId: current.id)
     }
