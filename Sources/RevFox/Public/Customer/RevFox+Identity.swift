@@ -18,6 +18,8 @@ extension RevFox {
     /// throws, RevFox is still running as whoever it was before, so calling it
     /// again later carries the same purchases over; nothing is lost by a
     /// failure, and nothing needs to be retried by hand beyond the call itself.
+    /// Purchases that could not be moved yet, because the backend could not be
+    /// reached, are moved on the next launch or return to the foreground.
     ///
     /// - Returns: The customer as the backend sees them, including everything
     ///   they are entitled to.
@@ -60,7 +62,7 @@ extension RevFox {
 
         persist(transition)
         apply(customer)
-        return customer
+        return await carryOverPurchases(for: transition.identity) ?? customer
     }
 
     /// Signs the current customer out, leaving RevFox running anonymously

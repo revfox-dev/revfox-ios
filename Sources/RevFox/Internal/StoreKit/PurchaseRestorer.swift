@@ -18,12 +18,20 @@ actor PurchaseRestorer {
         feed: TransactionFeeding,
         linker: TransactionLinker,
         backendClient: BackendClient,
+        ledger: TransactionLedgering,
         context: @escaping @Sendable () -> TransactionObserver.Context?
     ) {
         self.feed = feed
         self.linker = linker
         self.backendClient = backendClient
+        self.ledger = ledger
         self.context = context
+    }
+
+    struct CarryOverResult: Sendable, Equatable {
+        let linked: Int
+        /// `false` when something should be tried again on a later sync.
+        let isComplete: Bool
     }
 
     func restore() async throws -> RevFoxCustomer {
@@ -34,11 +42,59 @@ actor PurchaseRestorer {
             )
         }
 
-        let owned = restorable(await entitlements())
+        let result = await link(restorable(await entitlements()), context)
+
+        if result.linked == 0, let lastFailure = result.lastFailure {
+            throw lastFailure
+        }
+
+        return try await readCustomerBack(context)
+    }
+
+    /// Moves what an anonymous session bought onto the customer it signed in
+    /// as.
+    ///
+    /// Only purchases that provably belong to `previousId` move: the ones
+    /// bought with it as their app account token, and the ones this install
+    /// reported for it. The Apple ID may also hold purchases of somebody else
+    /// who signed in on this device, and those stay theirs.
+    func carryOver(
+        from previousId: String,
+        context: TransactionObserver.Context
+    ) async -> CarryOverResult {
+        let token = UUID(uuidString: previousId)
+        let owned = restorable(verified(await feed.currentEntitlements()))
+            .filter { transaction in
+                (token != nil && transaction.appAccountToken == token)
+                    || ledger.entry(for: transaction.id)?.customerId == previousId
+            }
+        guard !owned.isEmpty else {
+            return CarryOverResult(linked: 0, isComplete: true)
+        }
+
+        log.info(
+            "carrying \(owned.count) purchase(s) over from \(previousId) to \(context.customerId)"
+        )
+        let result = await link(owned, context)
+        return CarryOverResult(
+            linked: result.linked,
+            isComplete: !result.hasDeferred
+        )
+    }
+
+    private struct LinkResult {
         var linked = 0
         var lastFailure: RevFoxError?
+        var hasDeferred = false
+    }
 
-        for transaction in owned {
+    private func link(
+        _ transactions: [any StoreTransactionRepresenting],
+        _ context: TransactionObserver.Context
+    ) async -> LinkResult {
+        var result = LinkResult()
+
+        for transaction in transactions {
             let outcome = await linker.link(
                 transaction,
                 customerId: context.customerId,
@@ -47,23 +103,30 @@ actor PurchaseRestorer {
 
             switch outcome {
             case .linked:
-                linked += 1
-            case let .rejected(error), let .deferred(error):
-                lastFailure = error
-                log.error(
-                    """
-                    could not restore transaction \(transaction.id): \
-                    \(error.code) \(error.message)
-                    """
-                )
+                result.linked += 1
+            case let .rejected(error):
+                result.lastFailure = error
+                logFailure(transaction, error)
+            case let .deferred(error):
+                result.lastFailure = error
+                result.hasDeferred = true
+                logFailure(transaction, error)
             }
         }
 
-        if linked == 0, let lastFailure {
-            throw lastFailure
-        }
+        return result
+    }
 
-        return try await readCustomerBack(context)
+    private func logFailure(
+        _ transaction: any StoreTransactionRepresenting,
+        _ error: RevFoxError
+    ) {
+        log.error(
+            """
+            could not link transaction \(transaction.id): \
+            \(error.code) \(error.message)
+            """
+        )
     }
 
     /// Apple's list, with a refresh as a second attempt when it is empty.
@@ -120,7 +183,7 @@ actor PurchaseRestorer {
                 log.error(
                     """
                     ignoring unverified transaction \(transactionId) for \
-                    \(productId) while restoring: \(reason)
+                    \(productId): \(reason)
                     """
                 )
                 return nil
@@ -135,7 +198,6 @@ actor PurchaseRestorer {
     ) async throws -> RevFoxCustomer {
         let response = try await backendClient.sendCustomerEvent(
             customerId: context.customerId,
-            previousId: nil,
             environment: context.environment,
             attributes: nil
         )
@@ -145,5 +207,6 @@ actor PurchaseRestorer {
     private let feed: TransactionFeeding
     private let linker: TransactionLinker
     private let backendClient: BackendClient
+    private let ledger: TransactionLedgering
     private let context: @Sendable () -> TransactionObserver.Context?
 }

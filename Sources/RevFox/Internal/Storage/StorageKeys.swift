@@ -11,6 +11,9 @@ enum PreferencesKey {
     /// Set once the app opted in to device identifiers with
     /// `collectDeviceIdentifiers()`; device details are only sent after.
     static let deviceIdentifiersCollected = "revfox.deviceIdentifiersCollected"
+    /// The anonymous id whose purchases still have to move to the signed-in
+    /// customer. Kept until every one of them has.
+    static let carryOverFrom = "revfox.carryOverFrom"
 }
 
 enum KeychainKey {

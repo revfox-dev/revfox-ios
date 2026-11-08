@@ -320,7 +320,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     }
 
     var customerRequests:
-        [(customerId: String, previousId: String?, environment: String)]
+        [(customerId: String, environment: String)]
     {
         lock.withLock { _customerRequests }
     }
@@ -367,13 +367,12 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
 
     func sendCustomerEvent(
         customerId: String,
-        previousId: String?,
         environment: RevFoxEnvironment,
         attributes: [String: String]?
     ) async throws -> CustomerResponseBody {
         let answer = lock.withLock { () -> CustomerAnswer in
             _customerRequests.append(
-                (customerId, previousId, environment.rawValue)
+                (customerId, environment.rawValue)
             )
             _customerAttributes.append(attributes)
             return _customerAnswer
@@ -459,7 +458,7 @@ final class FakeBackendClient: BackendClient, @unchecked Sendable {
     private var _purchasePackageIds: [String?] = []
     private var _customerAnswer: CustomerAnswer = .failure(.offline)
     private var _customerRequests:
-        [(customerId: String, previousId: String?, environment: String)] = []
+        [(customerId: String, environment: String)] = []
     private var _customerAttributes: [[String: String]?] = []
     private var _transferAnswer: TransferAnswer
     private var _transferRequests: [(customerId: String, jws: String)] = []

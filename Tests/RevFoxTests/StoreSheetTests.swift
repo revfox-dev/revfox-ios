@@ -48,7 +48,6 @@ struct StoreSheetTests {
 
         await backend.waitForCustomerRequests(2)
         #expect(backend.customerRequests.count == 2)
-        #expect(backend.customerRequests.last?.previousId == nil)
     }
 
     @Test("A sheet StoreKit can't show is a store_sheet_failed, with no refresh")

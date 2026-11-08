@@ -8,10 +8,9 @@ import Foundation
 /// Attaches a purchase Apple says the customer owns to the customer this
 /// install is running as.
 ///
-/// The backend links a purchase to a customer one of two ways: by aliasing a
-/// previous customer id on a `CUSTOMER` event, or — when there is no previous
-/// id to alias, which is exactly the case after a reinstall or on a new
-/// device — by the receipt itself, through `TRANSFER`. This is the second way.
+/// The backend links a purchase to a customer by the receipt itself, through
+/// `TRANSFER`: restoring, and carrying an anonymous session's purchases over on
+/// sign-in, both come through here.
 ///
 /// A `TRANSFER` needs something to transfer. When the backend has never seen
 /// the transaction there is nothing to move, so the purchase is reported as new

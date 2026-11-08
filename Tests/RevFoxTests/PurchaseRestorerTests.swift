@@ -21,9 +21,10 @@ struct PurchaseRestorerTests {
         customerId: String = "customer-2"
     ) -> PurchaseRestorer {
         let preferences = InMemoryPreferences()
+        let ledger = PreferencesTransactionLedger(preferences: preferences)
         let submitter = TransactionSubmitter(
             backendClient: backend,
-            ledger: PreferencesTransactionLedger(preferences: preferences),
+            ledger: ledger,
             benefitMap: PreferencesBenefitMapStore(preferences: preferences)
         )
         return PurchaseRestorer(
@@ -33,6 +34,7 @@ struct PurchaseRestorerTests {
                 submitter: submitter
             ),
             backendClient: backend,
+            ledger: ledger,
             context: {
                 TransactionObserver.Context(
                     customerId: customerId,
@@ -239,6 +241,9 @@ struct PurchaseRestorerTests {
                 )
             ),
             backendClient: backend,
+            ledger: PreferencesTransactionLedger(
+                preferences: InMemoryPreferences()
+            ),
             context: { nil }
         )
 
