@@ -34,6 +34,12 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
     /// for a one-time purchase or access granted from the RevFox panel. A
     /// subscription bought on Android links to Google Play.
     public let managementURL: URL?
+    /// The product a subscription that will renew changes to at the end of
+    /// its period, or `nil` without a scheduled change: an App Store
+    /// downgrade, or a Google Play deferred plan change
+    /// (`productId:basePlanId`). Once the change takes effect, ``productId``
+    /// is the new product.
+    public let pendingProductId: String?
 
     public init(
         id: String,
@@ -52,7 +58,8 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         billingIssueDetectedAt: Date?,
         gracePeriodExpiresAt: Date? = nil,
         periodType: RevFoxPeriodType = .normal,
-        managementURL: URL? = nil
+        managementURL: URL? = nil,
+        pendingProductId: String? = nil
     ) {
         self.id = id
         self.productId = productId
@@ -71,6 +78,7 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         self.gracePeriodExpiresAt = gracePeriodExpiresAt
         self.periodType = periodType
         self.managementURL = managementURL
+        self.pendingProductId = pendingProductId
     }
 
     // A customer cached by an earlier version has none of the newer fields.
@@ -93,5 +101,6 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         gracePeriodExpiresAt = try container.decodeIfPresent(Date.self, forKey: .gracePeriodExpiresAt)
         periodType = try container.decodeIfPresent(RevFoxPeriodType.self, forKey: .periodType) ?? .normal
         managementURL = try container.decodeIfPresent(URL.self, forKey: .managementURL)
+        pendingProductId = try container.decodeIfPresent(String.self, forKey: .pendingProductId)
     }
 }

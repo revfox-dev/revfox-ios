@@ -23,8 +23,9 @@ struct PurchaseStatusFieldsTests {
             {"id": "1", "store": "APP_STORE", "product_id": "pro_monthly", "is_active": true, "will_renew": true,
              "in_grace_period": true, "ownership": "PURCHASED", "purchased_at_ms": 1000, "expires_at_ms": 2000,
              "grace_period_expires_at_ms": 3000, "period_type": "TRIAL",
-             "management_url": "https://apps.apple.com/account/subscriptions"}
+             "management_url": "https://apps.apple.com/account/subscriptions", "pending_product_id": "pro_monthly"}
             """)
+        #expect(status.pendingProductId == "pro_monthly")
         #expect(status.periodType == .trial)
         #expect(status.managementURL == URL(string: "https://apps.apple.com/account/subscriptions"))
         #expect(status.gracePeriodExpiresAt == Date(timeIntervalSince1970: 3))
@@ -39,6 +40,7 @@ struct PurchaseStatusFieldsTests {
         #expect(old.periodType == .normal)
         #expect(old.managementURL == nil)
         #expect(old.gracePeriodExpiresAt == nil)
+        #expect(old.pendingProductId == nil)
 
         let unknown = try decodeStatus("""
             {"id": "1", "store": "PLAY_STORE", "product_id": "pro", "is_active": true, "will_renew": true,
@@ -55,14 +57,16 @@ struct PurchaseStatusFieldsTests {
             isActive: true, willRenew: true, inGracePeriod: false, ownership: .purchased,
             purchasedAt: Date(timeIntervalSince1970: 1), renewedAt: nil, expiresAt: Date(timeIntervalSince1970: 2),
             unsubscribedAt: nil, billingIssueDetectedAt: nil,
-            gracePeriodExpiresAt: nil, periodType: .intro, managementURL: URL(string: "https://example.com"))
+            gracePeriodExpiresAt: nil, periodType: .intro, managementURL: URL(string: "https://example.com"),
+            pendingProductId: "pro_yearly")
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(status)) as! [String: Any]
-        for key in ["gracePeriodExpiresAt", "periodType", "managementURL"] {
+        for key in ["gracePeriodExpiresAt", "periodType", "managementURL", "pendingProductId"] {
             json.removeValue(forKey: key)
         }
         let decoded = try JSONDecoder().decode(RevFoxPurchaseStatus.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(decoded.periodType == .normal)
         #expect(decoded.managementURL == nil)
+        #expect(decoded.pendingProductId == nil)
         #expect(decoded.productId == "pro")
 
         let roundTrip = try JSONDecoder().decode(RevFoxPurchaseStatus.self, from: JSONEncoder().encode(status))

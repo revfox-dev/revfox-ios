@@ -34,7 +34,8 @@ extension PurchaseStatusResponseBody {
                 Date.init(epochMs:)),
             gracePeriodExpiresAt: gracePeriodExpiresAtMs.map(Date.init(epochMs:)),
             periodType: periodType ?? .normal,
-            managementURL: managementUrl.flatMap(URL.init(string:))
+            managementURL: managementUrl.flatMap(URL.init(string:)),
+            pendingProductId: pendingProductId
         )
     }
 }

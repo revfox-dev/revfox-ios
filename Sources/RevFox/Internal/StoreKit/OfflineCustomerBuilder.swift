@@ -101,7 +101,10 @@ struct OfflineCustomerBuilder {
             gracePeriodExpiresAt: previous?.gracePeriodExpiresAt,
             periodType: transaction.periodType,
             // Only subscriptions are managed in the App Store.
-            managementURL: transaction.expiresAt == nil ? nil : appStoreManagementURL
+            managementURL: transaction.expiresAt == nil ? nil : appStoreManagementURL,
+            // A change the backend reported is still pending while the subscription is on the
+            // same product; a transaction for another product means it took effect.
+            pendingProductId: previous?.productId == transaction.productId ? previous?.pendingProductId : nil
         )
     }
 
@@ -136,7 +139,8 @@ extension RevFoxPurchaseStatus {
             billingIssueDetectedAt: billingIssueDetectedAt,
             gracePeriodExpiresAt: gracePeriodExpiresAt,
             periodType: periodType,
-            managementURL: managementURL
+            managementURL: managementURL,
+            pendingProductId: pendingProductId
         )
     }
 }

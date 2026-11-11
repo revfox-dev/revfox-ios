@@ -279,6 +279,7 @@ struct PurchaseStatusResponseBody: ResponseBody {
     var gracePeriodExpiresAtMs: Int64? = nil
     var periodType: RevFoxPeriodType? = nil
     var managementUrl: String? = nil
+    var pendingProductId: String? = nil
 }
 
 struct PurchaseResponseBody: ResponseBody {
