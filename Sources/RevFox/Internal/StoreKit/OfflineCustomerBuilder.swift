@@ -97,12 +97,18 @@ struct OfflineCustomerBuilder {
             renewedAt: previous?.renewedAt,
             expiresAt: transaction.expiresAt,
             unsubscribedAt: previous?.unsubscribedAt,
-            billingIssueDetectedAt: previous?.billingIssueDetectedAt
+            billingIssueDetectedAt: previous?.billingIssueDetectedAt,
+            gracePeriodExpiresAt: previous?.gracePeriodExpiresAt,
+            periodType: transaction.periodType,
+            // Only subscriptions are managed in the App Store.
+            managementURL: transaction.expiresAt == nil ? nil : appStoreManagementURL
         )
     }
 
     /// Matches the value the backend reports for App Store purchases.
     private let appStore = "APP_STORE"
+    /// The App Store page where customers manage their subscriptions, as the backend reports it.
+    private let appStoreManagementURL = URL(string: "https://apps.apple.com/account/subscriptions")
 }
 
 extension RevFoxPurchaseStatus {
@@ -127,7 +133,10 @@ extension RevFoxPurchaseStatus {
             renewedAt: renewedAt,
             expiresAt: expiresAt,
             unsubscribedAt: unsubscribedAt,
-            billingIssueDetectedAt: billingIssueDetectedAt
+            billingIssueDetectedAt: billingIssueDetectedAt,
+            gracePeriodExpiresAt: gracePeriodExpiresAt,
+            periodType: periodType,
+            managementURL: managementURL
         )
     }
 }

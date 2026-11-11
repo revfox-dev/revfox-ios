@@ -265,6 +265,9 @@ struct PurchaseStatusResponseBody: ResponseBody {
     let expiresAtMs: Int64?
     let unsubscribedAtMs: Int64?
     let billingIssueDetectedAtMs: Int64?
+    var gracePeriodExpiresAtMs: Int64? = nil
+    var periodType: RevFoxPeriodType? = nil
+    var managementUrl: String? = nil
 }
 
 struct PurchaseResponseBody: ResponseBody {

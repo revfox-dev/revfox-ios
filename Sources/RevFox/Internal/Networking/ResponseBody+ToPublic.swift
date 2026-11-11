@@ -31,7 +31,10 @@ extension PurchaseStatusResponseBody {
             expiresAt: expiresAtMs.map(Date.init(epochMs:)),
             unsubscribedAt: unsubscribedAtMs.map(Date.init(epochMs:)),
             billingIssueDetectedAt: billingIssueDetectedAtMs.map(
-                Date.init(epochMs:))
+                Date.init(epochMs:)),
+            gracePeriodExpiresAt: gracePeriodExpiresAtMs.map(Date.init(epochMs:)),
+            periodType: periodType ?? .normal,
+            managementURL: managementUrl.flatMap(URL.init(string:))
         )
     }
 }

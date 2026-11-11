@@ -24,6 +24,16 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
     public let expiresAt: Date?
     public let unsubscribedAt: Date?
     public let billingIssueDetectedAt: Date?
+    /// When the grace period of a failed renewal ends, while ``inGracePeriod``
+    /// is true. The customer keeps access until then.
+    public let gracePeriodExpiresAt: Date?
+    /// The pricing phase of the latest period: a free trial, an introductory
+    /// price, a promotional offer, or full price.
+    public let periodType: RevFoxPeriodType
+    /// The store page where the customer manages the subscription, or `nil`
+    /// for a one-time purchase or access granted from the RevFox panel. A
+    /// subscription bought on Android links to Google Play.
+    public let managementURL: URL?
 
     public init(
         id: String,
@@ -39,7 +49,10 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         renewedAt: Date?,
         expiresAt: Date?,
         unsubscribedAt: Date?,
-        billingIssueDetectedAt: Date?
+        billingIssueDetectedAt: Date?,
+        gracePeriodExpiresAt: Date? = nil,
+        periodType: RevFoxPeriodType = .normal,
+        managementURL: URL? = nil
     ) {
         self.id = id
         self.productId = productId
@@ -55,5 +68,30 @@ public struct RevFoxPurchaseStatus: Sendable, Codable, Hashable {
         self.expiresAt = expiresAt
         self.unsubscribedAt = unsubscribedAt
         self.billingIssueDetectedAt = billingIssueDetectedAt
+        self.gracePeriodExpiresAt = gracePeriodExpiresAt
+        self.periodType = periodType
+        self.managementURL = managementURL
+    }
+
+    // A customer cached by an earlier version has none of the newer fields.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        productId = try container.decode(String.self, forKey: .productId)
+        store = try container.decode(String.self, forKey: .store)
+        environment = try container.decode(RevFoxEnvironment.self, forKey: .environment)
+        benefits = try container.decode([String].self, forKey: .benefits)
+        isActive = try container.decode(Bool.self, forKey: .isActive)
+        willRenew = try container.decode(Bool.self, forKey: .willRenew)
+        inGracePeriod = try container.decode(Bool.self, forKey: .inGracePeriod)
+        ownership = try container.decode(RevFoxOwnershipKind.self, forKey: .ownership)
+        purchasedAt = try container.decode(Date.self, forKey: .purchasedAt)
+        renewedAt = try container.decodeIfPresent(Date.self, forKey: .renewedAt)
+        expiresAt = try container.decodeIfPresent(Date.self, forKey: .expiresAt)
+        unsubscribedAt = try container.decodeIfPresent(Date.self, forKey: .unsubscribedAt)
+        billingIssueDetectedAt = try container.decodeIfPresent(Date.self, forKey: .billingIssueDetectedAt)
+        gracePeriodExpiresAt = try container.decodeIfPresent(Date.self, forKey: .gracePeriodExpiresAt)
+        periodType = try container.decodeIfPresent(RevFoxPeriodType.self, forKey: .periodType) ?? .normal
+        managementURL = try container.decodeIfPresent(URL.self, forKey: .managementURL)
     }
 }

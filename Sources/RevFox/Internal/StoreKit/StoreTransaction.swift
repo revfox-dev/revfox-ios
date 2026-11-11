@@ -21,6 +21,9 @@ protocol StoreTransactionRepresenting: Sendable {
     var revokedAt: Date? { get }
     var isUpgraded: Bool { get }
     var ownership: RevFoxOwnershipKind { get }
+    /// The pricing phase the transaction paid for, labelled as the backend
+    /// labels it: a free introductory offer is a trial.
+    var periodType: RevFoxPeriodType { get }
     /// `PRODUCTION`, `SANDBOX` or `XCODE`, matching the backend's vocabulary.
     var environment: String { get }
     var appAccountToken: UUID? { get }
@@ -81,6 +84,21 @@ struct SystemStoreTransaction: StoreTransactionRepresenting {
         switch underlying.ownershipType {
         case .familyShared: .familyShared
         default: .purchased
+        }
+    }
+
+    var periodType: RevFoxPeriodType {
+        if #available(iOS 17.2, macOS 14.2, *) {
+            guard let offer = underlying.offer else { return .normal }
+            switch offer.type {
+            case .introductory: return offer.paymentMode == .freeTrial ? .trial : .intro
+            default: return .promotional
+            }
+        }
+        switch underlying.offerType {
+        case .none: return .normal
+        case .introductory?: return underlying.price == 0 ? .trial : .intro
+        default: return .promotional
         }
     }
 

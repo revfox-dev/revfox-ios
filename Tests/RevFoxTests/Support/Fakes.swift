@@ -77,6 +77,7 @@ final class FakeStoreTransaction: StoreTransactionRepresenting, @unchecked Senda
     let revokedAt: Date?
     let isUpgraded: Bool
     let ownership: RevFoxOwnershipKind
+    let periodType: RevFoxPeriodType
     let environment: String
     let appAccountToken: UUID?
     let jws: String
@@ -90,6 +91,7 @@ final class FakeStoreTransaction: StoreTransactionRepresenting, @unchecked Senda
         revokedAt: Date? = nil,
         isUpgraded: Bool = false,
         ownership: RevFoxOwnershipKind = .purchased,
+        periodType: RevFoxPeriodType = .normal,
         environment: String = "XCODE",
         appAccountToken: UUID? = nil,
         jws: String = "signed-payload"
@@ -102,6 +104,7 @@ final class FakeStoreTransaction: StoreTransactionRepresenting, @unchecked Senda
         self.revokedAt = revokedAt
         self.isUpgraded = isUpgraded
         self.ownership = ownership
+        self.periodType = periodType
         self.environment = environment
         self.appAccountToken = appAccountToken
         self.jws = jws
