@@ -77,8 +77,14 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
         )
     }
 
+    /// Asking for no package returns every package and which one is current.
+    /// Decoded without key conversion, so metadata keys and product ids in
+    /// keys arrive as they were set.
     func sendPackagesEvent(ids: [String]) async throws -> PackagesResponseBody {
-        return try await post(body: PackagesEventBody(packages: ids))
+        return try await post(
+            body: PackagesEventBody(packages: ids),
+            decoder: Self.literalKeyDecoder
+        )
     }
 
     func sendPromotionalOfferEvent(
@@ -98,7 +104,8 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
     }
 
     private func post<RequestBody: Encodable, ResponseBody: Decodable>(
-        body: RequestBody
+        body: RequestBody,
+        decoder: JSONDecoder = SystemBackendClient.decoder
     ) async throws -> ResponseBody {
         guard let configuration = configuration else {
             throw RevFoxError(
@@ -161,7 +168,7 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
         switch http.statusCode {
         case 200..<300:
             do {
-                return try Self.decoder.decode(ResponseBody.self, from: data)
+                return try decoder.decode(ResponseBody.self, from: data)
             } catch {
                 throw RevFoxError(
                     code: "invalid_response",
@@ -220,6 +227,10 @@ final class SystemBackendClient: BackendClient, @unchecked Sendable {
         d.keyDecodingStrategy = .convertFromSnakeCase
         return d
     }()
+
+    /// For responses whose types name their keys, such as those carrying
+    /// dictionaries whose keys must not be converted.
+    private static let literalKeyDecoder = JSONDecoder()
 
 }
 
@@ -318,19 +329,39 @@ struct TransferRecordResponseBody: ResponseBody {
     let date: Int64
 }
 
+/// Decoded with literal keys: see `sendPackagesEvent(ids:)`.
 struct PackagesResponseBody: ResponseBody {
     let success: Bool
     let eventType: String
     let packages: [PackageResponseBody]?
+    /// Set when every package was asked for and the project has a current one.
+    var currentPackageIdentifier: String? = nil
     /// Which benefits each store product grants. Optional because the backend
     /// does not send it yet — until it does, the benefit map is filled in from
     /// confirmed purchases alone. See `BenefitMapStore`.
     let benefitsByProduct: [String: [String]]?
+
+    enum CodingKeys: String, CodingKey {
+        case success
+        case eventType = "event_type"
+        case packages
+        case currentPackageIdentifier
+        case benefitsByProduct = "benefits_by_product"
+    }
 }
 
 struct PackageResponseBody: ResponseBody {
     let packageIdentifier: String
     let packageDisplayName: String?
+    let storeIds: [String]?
+    var metadata: [String: String]? = nil
+    var products: [PackageProductResponseBody]? = nil
+}
+
+struct PackageProductResponseBody: ResponseBody {
+    let identifier: String
+    let type: String?
+    let displayName: String?
     let storeIds: [String]?
 }
 
